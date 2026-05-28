@@ -14,6 +14,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/OverlapResult.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -51,7 +52,7 @@ ACPCharacter::ACPCharacter()
 	InventoryComponent = CreateDefaultSubobject<UCPInventoryComponent>(TEXT("InventoryComponent"));
 
 	AttackCueComponent = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("AttackCueComponent"));
-	AttackCueComponent->SetupAttachment(GetMesh(), TEXT("hand_r"));
+	AttackCueComponent->SetupAttachment(GetMesh());
 	AttackCueComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	AttackCueComponent->SetHiddenInGame(true);
 	AttackCueComponent->SetVisibility(false);
@@ -64,25 +65,38 @@ ACPCharacter::ACPCharacter()
 		AttackCueComponent->SetStaticMesh(AttackCueMesh.Object);
 	}
 
-	static ConstructorHelpers::FObjectFinder<USkeletalMesh> MeshAsset(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple"));
-	if (MeshAsset.Succeeded())
+	static ConstructorHelpers::FObjectFinder<USkeletalMesh> KnightMesh(TEXT("/Game/Art/Adventurers/Characters/Knight1.Knight1"));
+	if (KnightMesh.Succeeded())
 	{
-		GetMesh()->SetSkeletalMesh(MeshAsset.Object);
-		GetMesh()->SetRelativeLocation(FVector(0.0f, 0.0f, -90.0f));
+		GetMesh()->SetSkeletalMesh(KnightMesh.Object);
+		GetMesh()->SetRelativeLocation(FVector(0.0f, 0.0f, -92.0f));
 		GetMesh()->SetRelativeRotation(FRotator(0.0f, -90.0f, 0.0f));
+		GetMesh()->SetRelativeScale3D(FVector(1.0f));
+		AttackCueComponent->SetupAttachment(GetMesh(), TEXT("hand.r"));
 	}
-
-	static ConstructorHelpers::FClassFinder<UAnimInstance> AnimClass(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed"));
-	if (AnimClass.Succeeded())
+	else
 	{
-		GetMesh()->SetAnimInstanceClass(AnimClass.Class);
-		DefaultAnimInstanceClass = AnimClass.Class;
-	}
+		static ConstructorHelpers::FObjectFinder<USkeletalMesh> MeshAsset(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple"));
+		if (MeshAsset.Succeeded())
+		{
+			GetMesh()->SetSkeletalMesh(MeshAsset.Object);
+			GetMesh()->SetRelativeLocation(FVector(0.0f, 0.0f, -90.0f));
+			GetMesh()->SetRelativeRotation(FRotator(0.0f, -90.0f, 0.0f));
+			AttackCueComponent->SetupAttachment(GetMesh(), TEXT("hand_r"));
+		}
 
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> AttackAnimationAsset(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Attack/MM_Attack_01.MM_Attack_01"));
-	if (AttackAnimationAsset.Succeeded())
-	{
-		AttackAnimation = AttackAnimationAsset.Object;
+		static ConstructorHelpers::FClassFinder<UAnimInstance> AnimClass(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/ABP_Unarmed"));
+		if (AnimClass.Succeeded())
+		{
+			GetMesh()->SetAnimInstanceClass(AnimClass.Class);
+			DefaultAnimInstanceClass = AnimClass.Class;
+		}
+
+		static ConstructorHelpers::FObjectFinder<UAnimSequence> AttackAnimationAsset(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Attack/MM_Attack_01.MM_Attack_01"));
+		if (AttackAnimationAsset.Succeeded())
+		{
+			AttackAnimation = AttackAnimationAsset.Object;
+		}
 	}
 }
 

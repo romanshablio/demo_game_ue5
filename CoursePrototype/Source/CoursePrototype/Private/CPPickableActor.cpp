@@ -177,7 +177,7 @@ void ACPPickableActor::RefreshPickupVisual()
 		break;
 	case ECPPickupType::Health:
 		PickupColor = FLinearColor(0.1f, 1.0f, 0.1f);
-		PickupScale = FVector(0.85f);
+		PickupScale = FVector(0.28f);
 		PickupMeshPath = TEXT("/Game/Art/Pickups/FirstAidKit.FirstAidKit");
 		break;
 	case ECPPickupType::Key:

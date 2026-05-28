@@ -5,6 +5,7 @@
 #include "CPPlayerController.h"
 #include "CPPlayerState.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 
@@ -17,7 +18,7 @@ ACPEquippableActor::ACPEquippableActor()
 void ACPEquippableActor::BeginPlay()
 {
 	Super::BeginPlay();
-	ApplyEquipmentVisual();
+	RefreshEquipmentVisual();
 }
 
 bool ACPEquippableActor::Interact(AActor* Interactor)
@@ -73,7 +74,7 @@ bool ACPEquippableActor::Interact(AActor* Interactor)
 	return true;
 }
 
-void ACPEquippableActor::ApplyEquipmentVisual()
+void ACPEquippableActor::RefreshEquipmentVisual()
 {
 	if (!MeshComponent)
 	{
@@ -84,6 +85,13 @@ void ACPEquippableActor::ApplyEquipmentVisual()
 	if (EquipableType == ECPEquippableType::Weapon)
 	{
 		EquipmentColor = FLinearColor(0.82f, 0.82f, 0.9f);
+		if (UStaticMesh* SwordMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Adventurers/Props/sword_1handed.sword_1handed")))
+		{
+			MeshComponent->SetStaticMesh(SwordMesh);
+			MeshComponent->SetRelativeScale3D(FVector(1.0f));
+			MeshComponent->SetRelativeRotation(FRotator(0.0f, 0.0f, 0.0f));
+			return;
+		}
 		MeshComponent->SetRelativeScale3D(FVector(0.18f, 1.0f, 0.14f));
 	}
 	else if (EquipableType == ECPEquippableType::Usable)

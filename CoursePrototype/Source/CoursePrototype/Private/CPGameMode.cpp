@@ -22,16 +22,10 @@
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
-#include "UObject/ConstructorHelpers.h"
 
 ACPGameMode::ACPGameMode()
 {
-	static ConstructorHelpers::FClassFinder<APawn> PlayerPawnClass(TEXT("/Game/Blueprints/BP_CPCharacter"));
 	DefaultPawnClass = ACPCharacter::StaticClass();
-	if (PlayerPawnClass.Succeeded())
-	{
-		DefaultPawnClass = PlayerPawnClass.Class;
-	}
 	PlayerControllerClass = ACPPlayerController::StaticClass();
 	GameStateClass = ACPGameState::StaticClass();
 	PlayerStateClass = ACPPlayerState::StaticClass();
@@ -185,13 +179,7 @@ void ACPGameMode::SpawnBoss()
 
 	bBossSpawned = true;
 
-	TSubclassOf<ACPBossEnemyCharacter> BossEnemyClass = LoadClass<ACPBossEnemyCharacter>(nullptr, TEXT("/Game/Blueprints/BP_CPBossEnemy.BP_CPBossEnemy_C"));
-	if (!BossEnemyClass)
-	{
-		BossEnemyClass = ACPBossEnemyCharacter::StaticClass();
-	}
-
-	GetWorld()->SpawnActor<ACPBossEnemyCharacter>(BossEnemyClass, FVector(2300.0f, -280.0f, 900.0f), FRotator(0.0f, 180.0f, 0.0f));
+	GetWorld()->SpawnActor<ACPBossEnemyCharacter>(ACPBossEnemyCharacter::StaticClass(), FVector(2300.0f, -280.0f, 900.0f), FRotator(0.0f, 180.0f, 0.0f));
 }
 
 void ACPGameMode::ApplyStartupState(APlayerController* NewPlayer)
@@ -362,6 +350,7 @@ void ACPGameMode::GenerateCourseLevel()
 			Equipable->EquipableType = Type;
 			Equipable->EquipableName = Name;
 			Equipable->WeaponDamage = WeaponDamage;
+			Equipable->RefreshEquipmentVisual();
 		}
 		return Equipable;
 	};
@@ -412,18 +401,6 @@ void ACPGameMode::GenerateCourseLevel()
 	}
 	GetWorld()->SpawnActor<ACPFinishZone>(FVector(2450.0f, 0.0f, 900.0f), FRotator::ZeroRotator);
 
-	TSubclassOf<ACPMeleeEnemyCharacter> MeleeEnemyClass = LoadClass<ACPMeleeEnemyCharacter>(nullptr, TEXT("/Game/Blueprints/BP_CPMeleeEnemy.BP_CPMeleeEnemy_C"));
-	if (!MeleeEnemyClass)
-	{
-		MeleeEnemyClass = ACPMeleeEnemyCharacter::StaticClass();
-	}
-
-	TSubclassOf<ACPRangedEnemyCharacter> RangedEnemyClass = LoadClass<ACPRangedEnemyCharacter>(nullptr, TEXT("/Game/Blueprints/BP_CPRangedEnemy.BP_CPRangedEnemy_C"));
-	if (!RangedEnemyClass)
-	{
-		RangedEnemyClass = ACPRangedEnemyCharacter::StaticClass();
-	}
-
-	GetWorld()->SpawnActor<ACPMeleeEnemyCharacter>(MeleeEnemyClass, FVector(820.0f, 420.0f, 350.0f), FRotator(0.0f, -90.0f, 0.0f));
-	GetWorld()->SpawnActor<ACPRangedEnemyCharacter>(RangedEnemyClass, FVector(1640.0f, 720.0f, 620.0f), FRotator(0.0f, -90.0f, 0.0f));
+	GetWorld()->SpawnActor<ACPMeleeEnemyCharacter>(ACPMeleeEnemyCharacter::StaticClass(), FVector(820.0f, 420.0f, 350.0f), FRotator(0.0f, -90.0f, 0.0f));
+	GetWorld()->SpawnActor<ACPRangedEnemyCharacter>(ACPRangedEnemyCharacter::StaticClass(), FVector(1640.0f, 720.0f, 620.0f), FRotator(0.0f, -90.0f, 0.0f));
 }

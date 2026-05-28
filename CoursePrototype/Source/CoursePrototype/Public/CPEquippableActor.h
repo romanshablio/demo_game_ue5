@@ -34,9 +34,9 @@ public:
 
 	virtual bool Interact(AActor* Interactor) override;
 
+	UFUNCTION(BlueprintCallable, Category="Equipment")
+	void RefreshEquipmentVisual();
+
 protected:
 	virtual void BeginPlay() override;
-
-private:
-	void ApplyEquipmentVisual();
 };
