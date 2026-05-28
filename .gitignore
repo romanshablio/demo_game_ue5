@@ -1,0 +1,22 @@
+.DS_Store
+Домашнее задание*.docx
+
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+
+*.VC.db
+*.opensdf
+*.opendb
+*.sdf
+*.sln
+*.suo
+*.user
+*.xcodeproj
+*.xcworkspace
+
+CoursePrototype/Binaries/
+CoursePrototype/DerivedDataCache/
+CoursePrototype/Intermediate/
+CoursePrototype/Saved/

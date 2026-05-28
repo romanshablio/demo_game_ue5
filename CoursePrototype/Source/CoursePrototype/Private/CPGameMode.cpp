@@ -1,0 +1,196 @@
+#include "CPGameMode.h"
+#include "CPCharacter.h"
+#include "CPCheckpoint.h"
+#include "CPEnemyCharacter.h"
+#include "CPFinishZone.h"
+#include "CPGameState.h"
+#include "CPLevelBlock.h"
+#include "CPNPCCharacter.h"
+#include "CPPickableActor.h"
+#include "CPPlayerController.h"
+#include "CPPlayerState.h"
+#include "CPQuestDoor.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerStart.h"
+#include "Kismet/GameplayStatics.h"
+#include "TimerManager.h"
+#include "UObject/ConstructorHelpers.h"
+
+ACPGameMode::ACPGameMode()
+{
+	DefaultPawnClass = ACPCharacter::StaticClass();
+	PlayerControllerClass = ACPPlayerController::StaticClass();
+	GameStateClass = ACPGameState::StaticClass();
+	PlayerStateClass = ACPPlayerState::StaticClass();
+}
+
+void ACPGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
+{
+	Super::InitGame(MapName, Options, ErrorMessage);
+	GenerateCourseLevel();
+}
+
+void ACPGameMode::BeginPlay()
+{
+	Super::BeginPlay();
+	GenerateCourseLevel();
+}
+
+void ACPGameMode::HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer)
+{
+	GenerateCourseLevel();
+	Super::HandleStartingNewPlayer_Implementation(NewPlayer);
+}
+
+void ACPGameMode::SetCheckpoint(AController* Controller, const FTransform& CheckpointTransform)
+{
+	if (Controller)
+	{
+		CheckpointTransforms.FindOrAdd(Controller) = CheckpointTransform;
+	}
+}
+
+void ACPGameMode::HandlePlayerDeath(AController* Controller)
+{
+	if (!Controller)
+	{
+		return;
+	}
+
+	if (ACPPlayerState* CoursePlayerState = Controller->GetPlayerState<ACPPlayerState>())
+	{
+		CoursePlayerState->AddDeath();
+	}
+
+	if (APawn* Pawn = Controller->GetPawn())
+	{
+		Controller->UnPossess();
+		Pawn->SetLifeSpan(RespawnDelay + 0.5f);
+	}
+
+	FTimerDelegate RespawnDelegate;
+	RespawnDelegate.BindUObject(this, &ACPGameMode::RespawnController, Controller);
+
+	FTimerHandle RespawnTimerHandle;
+	GetWorldTimerManager().SetTimer(RespawnTimerHandle, RespawnDelegate, RespawnDelay, false);
+}
+
+void ACPGameMode::RespawnController(AController* Controller)
+{
+	if (!Controller)
+	{
+		return;
+	}
+
+	if (const FTransform* CheckpointTransform = CheckpointTransforms.Find(Controller))
+	{
+		RestartPlayerAtTransform(Controller, *CheckpointTransform);
+	}
+	else
+	{
+		RestartPlayer(Controller);
+	}
+}
+
+void ACPGameMode::FinishLevel(AController* Controller)
+{
+	if (ACPPlayerController* PC = Cast<ACPPlayerController>(Controller))
+	{
+		PC->ShowEndMessage();
+	}
+
+	UGameplayStatics::SetGamePaused(this, true);
+}
+
+void ACPGameMode::GenerateCourseLevel()
+{
+	if (bGeneratedLevel || !GetWorld())
+	{
+		return;
+	}
+
+	bGeneratedLevel = true;
+
+	UStaticMesh* CubeMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	UStaticMesh* RampMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LevelPrototyping/Meshes/SM_Ramp.SM_Ramp"));
+
+	auto SpawnBlock = [this, CubeMesh](const FVector& Location, const FVector& Scale)
+	{
+		ACPLevelBlock* Block = GetWorld()->SpawnActor<ACPLevelBlock>(Location, FRotator::ZeroRotator);
+		if (Block)
+		{
+			Block->SetMesh(CubeMesh);
+			Block->SetActorScale3D(Scale);
+		}
+		return Block;
+	};
+
+	auto SpawnRamp = [this, RampMesh](const FVector& Location, const FRotator& Rotation, const FVector& Scale)
+	{
+		ACPLevelBlock* Ramp = GetWorld()->SpawnActor<ACPLevelBlock>(Location, Rotation);
+		if (Ramp)
+		{
+			Ramp->SetMesh(RampMesh);
+			Ramp->SetActorScale3D(Scale);
+		}
+		return Ramp;
+	};
+
+	SpawnBlock(FVector(0.0f, 0.0f, -50.0f), FVector(18.0f, 14.0f, 0.5f));
+	SpawnBlock(FVector(850.0f, 0.0f, 230.0f), FVector(8.0f, 8.0f, 0.45f));
+	SpawnBlock(FVector(1550.0f, 520.0f, 500.0f), FVector(7.0f, 7.0f, 0.45f));
+	SpawnBlock(FVector(2300.0f, 0.0f, 780.0f), FVector(8.0f, 8.0f, 0.45f));
+	SpawnBlock(FVector(850.0f, -520.0f, 500.0f), FVector(4.0f, 4.0f, 0.45f));
+	SpawnBlock(FVector(360.0f, 0.0f, 85.0f), FVector(1.0f, 4.0f, 2.0f));
+	SpawnBlock(FVector(1180.0f, 240.0f, 360.0f), FVector(1.0f, 1.0f, 2.2f));
+	SpawnBlock(FVector(1980.0f, 240.0f, 640.0f), FVector(1.0f, 1.0f, 2.4f));
+
+	SpawnRamp(FVector(430.0f, 0.0f, 90.0f), FRotator(0.0f, 0.0f, 0.0f), FVector(6.0f, 3.0f, 2.0f));
+	SpawnRamp(FVector(1180.0f, 280.0f, 360.0f), FRotator(0.0f, 35.0f, 0.0f), FVector(5.5f, 3.0f, 2.0f));
+	SpawnRamp(FVector(1930.0f, 260.0f, 640.0f), FRotator(0.0f, -35.0f, 0.0f), FVector(5.5f, 3.0f, 2.0f));
+
+	GetWorld()->SpawnActor<APlayerStart>(FVector(-600.0f, -250.0f, 120.0f), FRotator(0.0f, 45.0f, 0.0f));
+	GetWorld()->SpawnActor<APlayerStart>(FVector(850.0f, -220.0f, 340.0f), FRotator::ZeroRotator);
+	GetWorld()->SpawnActor<APlayerStart>(FVector(1550.0f, 320.0f, 610.0f), FRotator::ZeroRotator);
+
+	GetWorld()->SpawnActor<ACPCheckpoint>(FVector(850.0f, -260.0f, 350.0f), FRotator::ZeroRotator);
+	GetWorld()->SpawnActor<ACPCheckpoint>(FVector(1550.0f, 300.0f, 620.0f), FRotator::ZeroRotator);
+
+	auto SpawnPickup = [this](const FVector& Location, ECPPickupType PickupType)
+	{
+		ACPPickableActor* Pickup = GetWorld()->SpawnActor<ACPPickableActor>(Location, FRotator::ZeroRotator);
+		if (Pickup)
+		{
+			Pickup->PickupType = PickupType;
+		}
+		return Pickup;
+	};
+
+	SpawnPickup(FVector(-300.0f, 200.0f, 80.0f), ECPPickupType::Collectible);
+	SpawnPickup(FVector(850.0f, 260.0f, 350.0f), ECPPickupType::Collectible);
+	SpawnPickup(FVector(1550.0f, 620.0f, 620.0f), ECPPickupType::Collectible);
+	SpawnPickup(FVector(900.0f, -520.0f, 620.0f), ECPPickupType::Health);
+
+	GetWorld()->SpawnActor<ACPQuestDoor>(FVector(2050.0f, 80.0f, 900.0f), FRotator(0.0f, 90.0f, 0.0f));
+	GetWorld()->SpawnActor<ACPFinishZone>(FVector(2450.0f, 0.0f, 900.0f), FRotator::ZeroRotator);
+
+	ACPNPCCharacter* NPC = GetWorld()->SpawnActor<ACPNPCCharacter>(FVector(200.0f, 300.0f, 120.0f), FRotator(0.0f, 180.0f, 0.0f));
+	if (NPC)
+	{
+		NPC->PatrolTag = TEXT("NPCPatrol");
+	}
+
+	AActor* PatrolA = GetWorld()->SpawnActor<AActor>(FVector(150.0f, 300.0f, 80.0f), FRotator::ZeroRotator);
+	AActor* PatrolB = GetWorld()->SpawnActor<AActor>(FVector(500.0f, 300.0f, 80.0f), FRotator::ZeroRotator);
+	if (PatrolA)
+	{
+		PatrolA->Tags.Add(TEXT("NPCPatrol"));
+	}
+	if (PatrolB)
+	{
+		PatrolB->Tags.Add(TEXT("NPCPatrol"));
+	}
+
+	GetWorld()->SpawnActor<ACPMeleeEnemyCharacter>(FVector(820.0f, 420.0f, 350.0f), FRotator(0.0f, -90.0f, 0.0f));
+	GetWorld()->SpawnActor<ACPRangedEnemyCharacter>(FVector(1640.0f, 720.0f, 620.0f), FRotator(0.0f, -90.0f, 0.0f));
+}
