@@ -5,8 +5,29 @@
 #include "CPPickableActor.h"
 #include "CPPlayerController.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+
+namespace
+{
+bool TrySetChestMesh(UStaticMeshComponent* MeshComponent, const TCHAR* MeshPath, const FVector& Scale)
+{
+	if (!MeshComponent)
+	{
+		return false;
+	}
+
+	if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, MeshPath))
+	{
+		MeshComponent->SetStaticMesh(Mesh);
+		MeshComponent->SetRelativeScale3D(Scale);
+		return true;
+	}
+
+	return false;
+}
+}
 
 ACPChestActor::ACPChestActor()
 {
@@ -94,6 +115,13 @@ void ACPChestActor::SpawnFinalItem()
 void ACPChestActor::ApplyChestVisual()
 {
 	if (!MeshComponent)
+	{
+		return;
+	}
+
+	const TCHAR* MeshPath = bOpened ? TEXT("/Game/Art/Pickups/Chest_Open.Chest_Open") : TEXT("/Game/Art/Pickups/Chest_Closed.Chest_Closed");
+	const bool bUsesImportedMesh = TrySetChestMesh(MeshComponent, MeshPath, FVector(0.95f));
+	if (bUsesImportedMesh)
 	{
 		return;
 	}

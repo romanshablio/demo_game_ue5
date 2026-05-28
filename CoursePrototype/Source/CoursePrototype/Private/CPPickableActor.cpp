@@ -7,8 +7,29 @@
 #include "CPPlayerController.h"
 #include "CPPlayerState.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+
+namespace
+{
+bool TrySetPickupMesh(UStaticMeshComponent* MeshComponent, const TCHAR* MeshPath, const FVector& Scale)
+{
+	if (!MeshComponent || !MeshPath)
+	{
+		return false;
+	}
+
+	if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, MeshPath))
+	{
+		MeshComponent->SetStaticMesh(Mesh);
+		MeshComponent->SetRelativeScale3D(Scale);
+		return true;
+	}
+
+	return false;
+}
+}
 
 ACPPickableActor::ACPPickableActor()
 {
@@ -134,6 +155,7 @@ void ACPPickableActor::RefreshPickupVisual()
 
 	FLinearColor PickupColor = FLinearColor(0.95f, 0.95f, 0.95f);
 	FVector PickupScale(0.35f);
+	const TCHAR* PickupMeshPath = nullptr;
 
 	switch (PickupType)
 	{
@@ -149,20 +171,30 @@ void ACPPickableActor::RefreshPickupVisual()
 		break;
 	case ECPPickupType::FinalItem:
 		PickupColor = FLinearColor(1.0f, 0.85f, 0.05f);
-		PickupScale = FVector(0.45f);
+		PickupScale = FVector(0.85f);
+		PickupMeshPath = TEXT("/Game/Art/Pickups/Book2_Closed.Book2_Closed");
 		InteractionText = TEXT("Реликвия");
 		break;
 	case ECPPickupType::Health:
 		PickupColor = FLinearColor(0.1f, 1.0f, 0.1f);
+		PickupScale = FVector(0.85f);
+		PickupMeshPath = TEXT("/Game/Art/Pickups/FirstAidKit.FirstAidKit");
 		break;
 	case ECPPickupType::Key:
 		PickupColor = FLinearColor(1.0f, 0.75f, 0.05f);
+		PickupScale = FVector(0.8f);
+		PickupMeshPath = TEXT("/Game/Art/Pickups/Key1.Key1");
 		break;
 	default:
 		break;
 	}
 
+	const bool bUsesImportedMesh = TrySetPickupMesh(MeshComponent, PickupMeshPath, PickupScale);
 	MeshComponent->SetRelativeScale3D(PickupScale);
+	if (bUsesImportedMesh && PickupType == ECPPickupType::Health)
+	{
+		return;
+	}
 
 	UMaterialInterface* BaseMaterial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 	if (!BaseMaterial)
