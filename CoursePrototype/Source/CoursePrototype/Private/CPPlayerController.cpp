@@ -30,7 +30,6 @@ void ACPPlayerController::SetupInputComponent()
 	InputComponent->BindAction(TEXT("Jump"), IE_Released, this, &ACPPlayerController::StopJump);
 	InputComponent->BindAction(TEXT("Interact"), IE_Pressed, this, &ACPPlayerController::Interact);
 	InputComponent->BindAction(TEXT("Attack"), IE_Pressed, this, &ACPPlayerController::Attack);
-	InputComponent->BindAction(TEXT("Shoot"), IE_Pressed, this, &ACPPlayerController::Shoot);
 	InputComponent->BindAction(TEXT("Stats"), IE_Pressed, this, &ACPPlayerController::ToggleStats);
 }
 
@@ -95,14 +94,6 @@ void ACPPlayerController::Attack()
 	if (ACPCharacter* Character = Cast<ACPCharacter>(GetPawn()))
 	{
 		Character->Attack();
-	}
-}
-
-void ACPPlayerController::Shoot()
-{
-	if (ACPCharacter* Character = Cast<ACPCharacter>(GetPawn()))
-	{
-		Character->Shoot();
 	}
 }
 

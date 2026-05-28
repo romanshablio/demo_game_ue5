@@ -4,6 +4,8 @@
 #include "GameFramework/Character.h"
 #include "CPEnemyCharacter.generated.h"
 
+class UAnimSequence;
+class UAnimInstance;
 class UCPHealthComponent;
 class UStaticMeshComponent;
 
@@ -29,8 +31,17 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
 	UStaticMeshComponent* EnemyColorMarker;
 
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Combat")
+	UStaticMeshComponent* AttackCueComponent;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Visual")
 	FLinearColor EnemyColor = FLinearColor(1.0f, 0.05f, 0.02f);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat")
+	float AttackAnimationTime = 0.45f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat")
+	UAnimSequence* AttackAnimation;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="AI")
 	float GuardRadius = 900.0f;
@@ -58,6 +69,8 @@ protected:
 	virtual void UpdateCombat(ACharacter* PlayerCharacter, float Distance);
 	virtual void AttackPlayer(ACharacter* PlayerCharacter);
 	void ApplyEnemyColor();
+	void PlayAttackVisual();
+	void ResetAttackVisual();
 
 	UFUNCTION()
 	virtual void HandleDeath(AActor* DeadActor);
@@ -66,6 +79,11 @@ protected:
 	float LastPlayerSeenTime = -1000.0f;
 	float NextAttackTime = 0.0f;
 	TWeakObjectPtr<AController> LastDamageInstigator;
+
+	UPROPERTY()
+	TSubclassOf<UAnimInstance> DefaultAnimInstanceClass;
+
+	FTimerHandle AttackVisualTimerHandle;
 };
 
 UCLASS()

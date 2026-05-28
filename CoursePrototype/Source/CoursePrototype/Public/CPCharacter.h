@@ -5,8 +5,10 @@
 #include "CPCharacter.generated.h"
 
 class UCameraComponent;
-class ACPProjectile;
+class UAnimSequence;
+class UAnimInstance;
 class USpringArmComponent;
+class UStaticMeshComponent;
 class UCPHealthComponent;
 class UCPInventoryComponent;
 
@@ -30,6 +32,9 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
 	UCPInventoryComponent* InventoryComponent;
 
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Combat")
+	UStaticMeshComponent* AttackCueComponent;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Interaction")
 	float InteractionRadius = 220.0f;
 
@@ -40,13 +45,10 @@ public:
 	float AttackRange = 220.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat")
-	float ShootDamage = 20.0f;
+	float AttackAnimationTime = 0.45f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat")
-	float ShootCooldown = 0.45f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat")
-	TSubclassOf<ACPProjectile> ProjectileClass;
+	UAnimSequence* AttackAnimation;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fall")
 	float FallDeathZ = -1200.0f;
@@ -63,9 +65,6 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Combat")
 	void Attack();
 
-	UFUNCTION(BlueprintCallable, Category="Combat")
-	void Shoot();
-
 	virtual float TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser) override;
 
 protected:
@@ -75,7 +74,14 @@ protected:
 
 private:
 	float LastFallSpeed = 0.0f;
-	float NextShootTime = 0.0f;
+
+	UPROPERTY()
+	TSubclassOf<UAnimInstance> DefaultAnimInstanceClass;
+
+	FTimerHandle AttackVisualTimerHandle;
+
+	void PlayAttackVisual();
+	void ResetAttackVisual();
 
 	UFUNCTION()
 	void HandleDeath(AActor* DeadActor);

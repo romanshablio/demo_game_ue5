@@ -5,15 +5,20 @@
 #include "CPInventoryComponent.h"
 #include "CPNPCCharacter.h"
 #include "CPPlayerController.h"
-#include "CPProjectile.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimSequence.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 
 ACPCharacter::ACPCharacter()
@@ -42,7 +47,20 @@ ACPCharacter::ACPCharacter()
 
 	HealthComponent = CreateDefaultSubobject<UCPHealthComponent>(TEXT("HealthComponent"));
 	InventoryComponent = CreateDefaultSubobject<UCPInventoryComponent>(TEXT("InventoryComponent"));
-	ProjectileClass = ACPProjectile::StaticClass();
+
+	AttackCueComponent = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("AttackCueComponent"));
+	AttackCueComponent->SetupAttachment(RootComponent);
+	AttackCueComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	AttackCueComponent->SetHiddenInGame(true);
+	AttackCueComponent->SetVisibility(false);
+	AttackCueComponent->SetRelativeLocation(FVector(95.0f, 0.0f, 55.0f));
+	AttackCueComponent->SetRelativeScale3D(FVector(0.32f));
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> AttackCueMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	if (AttackCueMesh.Succeeded())
+	{
+		AttackCueComponent->SetStaticMesh(AttackCueMesh.Object);
+	}
 
 	static ConstructorHelpers::FObjectFinder<USkeletalMesh> MeshAsset(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple"));
 	if (MeshAsset.Succeeded())
@@ -56,6 +74,13 @@ ACPCharacter::ACPCharacter()
 	if (AnimClass.Succeeded())
 	{
 		GetMesh()->SetAnimInstanceClass(AnimClass.Class);
+		DefaultAnimInstanceClass = AnimClass.Class;
+	}
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> AttackAnimationAsset(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Attack/MM_Attack_01.MM_Attack_01"));
+	if (AttackAnimationAsset.Succeeded())
+	{
+		AttackAnimation = AttackAnimationAsset.Object;
 	}
 }
 
@@ -63,6 +88,23 @@ void ACPCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	HealthComponent->OnDeath.AddDynamic(this, &ACPCharacter::HandleDeath);
+
+	if (!DefaultAnimInstanceClass && GetMesh()->GetAnimInstance())
+	{
+		DefaultAnimInstanceClass = GetMesh()->GetAnimInstance()->GetClass();
+	}
+
+	UMaterialInterface* BaseMaterial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	if (BaseMaterial && AttackCueComponent)
+	{
+		UMaterialInstanceDynamic* DynamicMaterial = UMaterialInstanceDynamic::Create(BaseMaterial, this);
+		if (DynamicMaterial)
+		{
+			DynamicMaterial->SetVectorParameterValue(TEXT("Color"), FLinearColor(1.0f, 0.82f, 0.05f));
+			DynamicMaterial->SetVectorParameterValue(TEXT("BaseColor"), FLinearColor(1.0f, 0.82f, 0.05f));
+			AttackCueComponent->SetMaterial(0, DynamicMaterial);
+		}
+	}
 }
 
 void ACPCharacter::Tick(float DeltaTime)
@@ -190,6 +232,8 @@ void ACPCharacter::Attack()
 		return;
 	}
 
+	PlayAttackVisual();
+
 	const FVector Start = GetActorLocation() + FVector(0.0f, 0.0f, 40.0f) + GetActorForwardVector() * 60.0f;
 	const FVector End = Start + GetActorForwardVector() * AttackRange;
 
@@ -212,36 +256,35 @@ void ACPCharacter::Attack()
 	}
 }
 
-void ACPCharacter::Shoot()
+void ACPCharacter::PlayAttackVisual()
 {
-	if (HealthComponent->bIsDead || !ProjectileClass)
+	if (AttackAnimation)
 	{
-		return;
+		GetMesh()->PlayAnimation(AttackAnimation, false);
 	}
 
-	const float TimeSeconds = GetWorld()->GetTimeSeconds();
-	if (TimeSeconds < NextShootTime)
+	if (AttackCueComponent)
 	{
-		return;
+		AttackCueComponent->SetVisibility(true);
+		AttackCueComponent->SetHiddenInGame(false);
 	}
-	NextShootTime = TimeSeconds + ShootCooldown;
 
-	const FRotator AimRotation = GetController() ? GetController()->GetControlRotation() : GetActorRotation();
-	const FVector Direction = AimRotation.Vector();
-	const FVector SpawnLocation = FollowCamera
-		? FollowCamera->GetComponentLocation() + Direction * 90.0f
-		: GetActorLocation() + FVector(0.0f, 0.0f, 60.0f) + Direction * 90.0f;
+	GetWorldTimerManager().ClearTimer(AttackVisualTimerHandle);
+	GetWorldTimerManager().SetTimer(AttackVisualTimerHandle, this, &ACPCharacter::ResetAttackVisual, AttackAnimationTime, false);
+}
 
-	FActorSpawnParameters SpawnParams;
-	SpawnParams.Owner = this;
-	SpawnParams.Instigator = this;
-	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-
-	ACPProjectile* Projectile = GetWorld()->SpawnActor<ACPProjectile>(ProjectileClass, SpawnLocation, AimRotation, SpawnParams);
-	if (Projectile)
+void ACPCharacter::ResetAttackVisual()
+{
+	if (AttackCueComponent)
 	{
-		Projectile->Damage = ShootDamage;
-		Projectile->Launch(Direction);
+		AttackCueComponent->SetVisibility(false);
+		AttackCueComponent->SetHiddenInGame(true);
+	}
+
+	if (DefaultAnimInstanceClass)
+	{
+		GetMesh()->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+		GetMesh()->SetAnimInstanceClass(DefaultAnimInstanceClass);
 	}
 }
 

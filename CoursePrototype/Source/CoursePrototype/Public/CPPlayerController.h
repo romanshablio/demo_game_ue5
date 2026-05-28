@@ -38,6 +38,5 @@ private:
 	void StopJump();
 	void Interact();
 	void Attack();
-	void Shoot();
 	void ToggleStats();
 };

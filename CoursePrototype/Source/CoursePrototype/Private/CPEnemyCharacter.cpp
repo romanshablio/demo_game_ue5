@@ -3,12 +3,15 @@
 #include "CPHealthComponent.h"
 #include "CPPlayerController.h"
 #include "AIController.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimSequence.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
+#include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 
 ACPEnemyCharacter::ACPEnemyCharacter()
@@ -34,6 +37,19 @@ ACPEnemyCharacter::ACPEnemyCharacter()
 		EnemyColorMarker->SetStaticMesh(MarkerMesh.Object);
 	}
 
+	AttackCueComponent = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("AttackCueComponent"));
+	AttackCueComponent->SetupAttachment(RootComponent);
+	AttackCueComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	AttackCueComponent->SetHiddenInGame(true);
+	AttackCueComponent->SetVisibility(false);
+	AttackCueComponent->SetRelativeLocation(FVector(95.0f, 0.0f, 55.0f));
+	AttackCueComponent->SetRelativeScale3D(FVector(0.32f));
+
+	if (MarkerMesh.Succeeded())
+	{
+		AttackCueComponent->SetStaticMesh(MarkerMesh.Object);
+	}
+
 	static ConstructorHelpers::FObjectFinder<USkeletalMesh> MeshAsset(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"));
 	if (MeshAsset.Succeeded())
 	{
@@ -46,6 +62,13 @@ ACPEnemyCharacter::ACPEnemyCharacter()
 	if (AnimClass.Succeeded())
 	{
 		GetMesh()->SetAnimInstanceClass(AnimClass.Class);
+		DefaultAnimInstanceClass = AnimClass.Class;
+	}
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> AttackAnimationAsset(TEXT("/Game/Characters/Mannequins/Anims/Unarmed/Attack/MM_Attack_02.MM_Attack_02"));
+	if (AttackAnimationAsset.Succeeded())
+	{
+		AttackAnimation = AttackAnimationAsset.Object;
 	}
 }
 
@@ -54,6 +77,10 @@ void ACPEnemyCharacter::BeginPlay()
 	Super::BeginPlay();
 	GuardLocation = GetActorLocation();
 	HealthComponent->OnDeath.AddDynamic(this, &ACPEnemyCharacter::HandleDeath);
+	if (!DefaultAnimInstanceClass && GetMesh()->GetAnimInstance())
+	{
+		DefaultAnimInstanceClass = GetMesh()->GetAnimInstance()->GetClass();
+	}
 	ApplyEnemyColor();
 }
 
@@ -127,6 +154,7 @@ void ACPEnemyCharacter::AttackPlayer(ACharacter* PlayerCharacter)
 	}
 
 	NextAttackTime = TimeSeconds + AttackCooldown;
+	PlayAttackVisual();
 	UGameplayStatics::ApplyDamage(PlayerCharacter, AttackDamage, GetController(), this, nullptr);
 }
 
@@ -158,6 +186,50 @@ void ACPEnemyCharacter::ApplyEnemyColor()
 			MarkerMaterial->SetVectorParameterValue(TEXT("BaseColor"), EnemyColor);
 			EnemyColorMarker->SetMaterial(0, MarkerMaterial);
 		}
+	}
+
+	if (AttackCueComponent && BaseMaterial)
+	{
+		UMaterialInstanceDynamic* AttackMaterial = UMaterialInstanceDynamic::Create(BaseMaterial, this);
+		if (AttackMaterial)
+		{
+			const FLinearColor AttackColor(1.0f, 0.85f, 0.04f);
+			AttackMaterial->SetVectorParameterValue(TEXT("Color"), AttackColor);
+			AttackMaterial->SetVectorParameterValue(TEXT("BaseColor"), AttackColor);
+			AttackCueComponent->SetMaterial(0, AttackMaterial);
+		}
+	}
+}
+
+void ACPEnemyCharacter::PlayAttackVisual()
+{
+	if (AttackAnimation)
+	{
+		GetMesh()->PlayAnimation(AttackAnimation, false);
+	}
+
+	if (AttackCueComponent)
+	{
+		AttackCueComponent->SetVisibility(true);
+		AttackCueComponent->SetHiddenInGame(false);
+	}
+
+	GetWorldTimerManager().ClearTimer(AttackVisualTimerHandle);
+	GetWorldTimerManager().SetTimer(AttackVisualTimerHandle, this, &ACPEnemyCharacter::ResetAttackVisual, AttackAnimationTime, false);
+}
+
+void ACPEnemyCharacter::ResetAttackVisual()
+{
+	if (AttackCueComponent)
+	{
+		AttackCueComponent->SetVisibility(false);
+		AttackCueComponent->SetHiddenInGame(true);
+	}
+
+	if (DefaultAnimInstanceClass)
+	{
+		GetMesh()->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+		GetMesh()->SetAnimInstanceClass(DefaultAnimInstanceClass);
 	}
 }
 
@@ -191,27 +263,16 @@ ACPMeleeEnemyCharacter::ACPMeleeEnemyCharacter()
 
 ACPRangedEnemyCharacter::ACPRangedEnemyCharacter()
 {
-	AttackRange = 760.0f;
-	AttackDamage = 10.0f;
-	AttackCooldown = 1.8f;
+	AttackRange = 170.0f;
+	AttackDamage = 12.0f;
+	AttackCooldown = 1.3f;
 	GuardRadius = 1200.0f;
 	EnemyColor = FLinearColor(0.75f, 0.05f, 1.0f);
-	GetCharacterMovement()->MaxWalkSpeed = 260.0f;
+	GetCharacterMovement()->MaxWalkSpeed = 430.0f;
 }
 
 void ACPRangedEnemyCharacter::UpdateCombat(ACharacter* PlayerCharacter, float Distance)
 {
-	if (Distance < 420.0f)
-	{
-		const FVector Away = (GetActorLocation() - PlayerCharacter->GetActorLocation()).GetSafeNormal();
-		if (AAIController* AIController = Cast<AAIController>(GetController()))
-		{
-			AIController->MoveToLocation(GetActorLocation() + Away * 450.0f, 90.0f);
-		}
-		AddMovementInput(Away, 1.0f);
-		return;
-	}
-
 	if (Distance <= AttackRange)
 	{
 		if (AAIController* AIController = Cast<AAIController>(GetController()))
@@ -224,9 +285,9 @@ void ACPRangedEnemyCharacter::UpdateCombat(ACharacter* PlayerCharacter, float Di
 
 	if (AAIController* AIController = Cast<AAIController>(GetController()))
 	{
-		AIController->MoveToActor(PlayerCharacter, AttackRange * 0.8f);
+		AIController->MoveToActor(PlayerCharacter, AttackRange * 0.7f);
 	}
-	AddMovementInput((PlayerCharacter->GetActorLocation() - GetActorLocation()).GetSafeNormal(), 0.7f);
+	AddMovementInput((PlayerCharacter->GetActorLocation() - GetActorLocation()).GetSafeNormal(), 1.0f);
 }
 
 void ACPRangedEnemyCharacter::AttackPlayer(ACharacter* PlayerCharacter)
@@ -238,10 +299,11 @@ void ACPRangedEnemyCharacter::AttackPlayer(ACharacter* PlayerCharacter)
 	}
 
 	NextAttackTime = TimeSeconds + AttackCooldown;
+	PlayAttackVisual();
 	UGameplayStatics::ApplyDamage(PlayerCharacter, AttackDamage, GetController(), this, nullptr);
 
 	if (ACPPlayerController* PC = Cast<ACPPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
 	{
-		PC->ShowCourseMessage(TEXT("Дальний враг попал по тебе."), 1.5f);
+		PC->ShowCourseMessage(TEXT("Фиолетовый враг ударил тебя."), 1.5f);
 	}
 }
