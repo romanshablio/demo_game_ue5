@@ -244,47 +244,76 @@ void ACPCharacter::Attack()
 
 	const FVector PunchLocation = AttackCueComponent ? AttackCueComponent->GetComponentLocation() : GetActorLocation() + GetActorForwardVector() * 60.0f + FVector(0.0f, 0.0f, 55.0f);
 	const FVector DamageLocation = PunchLocation + GetActorForwardVector() * 35.0f;
+	auto ApplyAttackDamage = [this](ACPEnemyCharacter* Enemy) -> bool
+	{
+		if (!Enemy || !Enemy->HealthComponent || Enemy->HealthComponent->bIsDead)
+		{
+			return false;
+		}
+
+		UGameplayStatics::ApplyDamage(Enemy, AttackDamage, GetController(), this, nullptr);
+		UE_LOG(LogTemp, Log, TEXT("Player attack hit enemy %s for %.1f damage"), *Enemy->GetName(), AttackDamage);
+		if (ACPPlayerController* PC = Cast<ACPPlayerController>(GetController()))
+		{
+			PC->ShowCourseMessage(Enemy->bIsBoss ? TEXT("Атака попала по боссу.") : TEXT("Атака попала по врагу."), 1.5f);
+		}
+		return true;
+	};
+
 	TArray<FOverlapResult> Hits;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(CPAttack), false, this);
 	GetWorld()->OverlapMultiByChannel(Hits, DamageLocation, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(AttackRange), Params);
 
+	ACPEnemyCharacter* BestOverlapEnemy = nullptr;
+	float BestOverlapDistanceSq = TNumericLimits<float>::Max();
 	for (const FOverlapResult& Hit : Hits)
 	{
-		AActor* HitActor = Hit.GetActor();
-		if (HitActor && HitActor != this)
-		{
-			UGameplayStatics::ApplyDamage(HitActor, AttackDamage, GetController(), this, nullptr);
-			if (ACPPlayerController* PC = Cast<ACPPlayerController>(GetController()))
-			{
-				PC->ShowCourseMessage(TEXT("Атака попала по цели."), 1.5f);
-			}
-			return;
-		}
-	}
-
-	TArray<AActor*> BossActors;
-	UGameplayStatics::GetAllActorsOfClass(this, ACPBossEnemyCharacter::StaticClass(), BossActors);
-	for (AActor* BossActor : BossActors)
-	{
-		ACPEnemyCharacter* Boss = Cast<ACPEnemyCharacter>(BossActor);
-		if (!Boss || Boss->HealthComponent->bIsDead)
+		ACPEnemyCharacter* Enemy = Cast<ACPEnemyCharacter>(Hit.GetActor());
+		if (!Enemy || !Enemy->HealthComponent || Enemy->HealthComponent->bIsDead)
 		{
 			continue;
 		}
 
-		const FVector DirectionToBoss = (Boss->GetActorLocation() - GetActorLocation()).GetSafeNormal();
-		const float FacingDot = FVector::DotProduct(GetActorForwardVector(), DirectionToBoss);
-		const FVector BossHitLocation = Boss->GetActorLocation() + FVector(0.0f, 0.0f, 70.0f);
-		const float BossHitDistance = AttackRange + 170.0f;
-		if (FacingDot > 0.1f && FVector::DistSquared(DamageLocation, BossHitLocation) <= FMath::Square(BossHitDistance))
+		const float DistanceSq = FVector::DistSquared(DamageLocation, Enemy->GetActorLocation());
+		if (DistanceSq < BestOverlapDistanceSq)
 		{
-			UGameplayStatics::ApplyDamage(Boss, AttackDamage, GetController(), this, nullptr);
-			if (ACPPlayerController* PC = Cast<ACPPlayerController>(GetController()))
-			{
-				PC->ShowCourseMessage(TEXT("Атака попала по боссу."), 1.5f);
-			}
-			return;
+			BestOverlapDistanceSq = DistanceSq;
+			BestOverlapEnemy = Enemy;
 		}
+	}
+
+	if (ApplyAttackDamage(BestOverlapEnemy))
+	{
+		return;
+	}
+
+	ACPEnemyCharacter* BestForwardEnemy = nullptr;
+	float BestForwardDistanceSq = TNumericLimits<float>::Max();
+	TArray<AActor*> EnemyActors;
+	UGameplayStatics::GetAllActorsOfClass(this, ACPEnemyCharacter::StaticClass(), EnemyActors);
+	for (AActor* EnemyActor : EnemyActors)
+	{
+		ACPEnemyCharacter* Enemy = Cast<ACPEnemyCharacter>(EnemyActor);
+		if (!Enemy || !Enemy->HealthComponent || Enemy->HealthComponent->bIsDead)
+		{
+			continue;
+		}
+
+		const FVector DirectionToEnemy = (Enemy->GetActorLocation() - GetActorLocation()).GetSafeNormal();
+		const float FacingDot = FVector::DotProduct(GetActorForwardVector(), DirectionToEnemy);
+		const FVector EnemyHitLocation = Enemy->GetActorLocation() + FVector(0.0f, 0.0f, Enemy->bIsBoss ? 70.0f : 55.0f);
+		const float HitDistance = AttackRange + (Enemy->bIsBoss ? 170.0f : 95.0f);
+		const float DistanceSq = FVector::DistSquared(DamageLocation, EnemyHitLocation);
+		if (FacingDot > 0.15f && DistanceSq <= FMath::Square(HitDistance) && DistanceSq < BestForwardDistanceSq)
+		{
+			BestForwardDistanceSq = DistanceSq;
+			BestForwardEnemy = Enemy;
+		}
+	}
+
+	if (ApplyAttackDamage(BestForwardEnemy))
+	{
+		return;
 	}
 }
 
