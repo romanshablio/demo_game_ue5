@@ -22,6 +22,12 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category="Level")
 	int32 EnemyKills = 0;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Level")
+	int32 RequiredEnemyKillsBeforeBoss = 2;
+
+	UPROPERTY(BlueprintReadOnly, Category="Level")
+	int32 BossKills = 0;
+
 	UPROPERTY(BlueprintReadOnly, Category="Level")
 	bool bLevelComplete = false;
 
@@ -33,6 +39,15 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Level")
 	void AddEnemyKill(APlayerState* PlayerState);
+
+	UFUNCTION(BlueprintCallable, Category="Level")
+	void AddBossKill(APlayerState* PlayerState);
+
+	UFUNCTION(BlueprintCallable, Category="Level")
+	bool AreRegularEnemiesDefeated() const;
+
+	UFUNCTION(BlueprintCallable, Category="Level")
+	bool IsBossDefeated() const;
 
 	UFUNCTION(BlueprintCallable, Category="Level")
 	bool HasEnoughCollectibles() const;

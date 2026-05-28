@@ -24,6 +24,25 @@ void ACPGameState::AddEnemyKill(APlayerState* PlayerState)
 	}
 }
 
+void ACPGameState::AddBossKill(APlayerState* PlayerState)
+{
+	BossKills++;
+	if (ACPPlayerState* CoursePlayerState = Cast<ACPPlayerState>(PlayerState))
+	{
+		CoursePlayerState->AddEnemyKill();
+	}
+}
+
+bool ACPGameState::AreRegularEnemiesDefeated() const
+{
+	return EnemyKills >= RequiredEnemyKillsBeforeBoss;
+}
+
+bool ACPGameState::IsBossDefeated() const
+{
+	return BossKills > 0;
+}
+
 bool ACPGameState::HasEnoughCollectibles() const
 {
 	return CollectedCollectibles >= RequiredCollectibles;

@@ -61,6 +61,9 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category="AI")
 	ECPEnemyState EnemyState = ECPEnemyState::Guard;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss")
+	bool bIsBoss = false;
+
 	virtual float TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser) override;
 
 protected:
@@ -106,4 +109,13 @@ public:
 protected:
 	virtual void UpdateCombat(ACharacter* PlayerCharacter, float Distance) override;
 	virtual void AttackPlayer(ACharacter* PlayerCharacter) override;
+};
+
+UCLASS()
+class COURSEPROTOTYPE_API ACPBossEnemyCharacter : public ACPEnemyCharacter
+{
+	GENERATED_BODY()
+
+public:
+	ACPBossEnemyCharacter();
 };

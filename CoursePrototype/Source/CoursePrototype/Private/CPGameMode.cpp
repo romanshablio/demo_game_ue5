@@ -5,7 +5,6 @@
 #include "CPFinishZone.h"
 #include "CPGameState.h"
 #include "CPLevelBlock.h"
-#include "CPNPCCharacter.h"
 #include "CPPickableActor.h"
 #include "CPPlayerController.h"
 #include "CPPlayerState.h"
@@ -111,6 +110,24 @@ void ACPGameMode::FinishLevel(AController* Controller)
 	UGameplayStatics::SetGamePaused(this, true);
 }
 
+void ACPGameMode::SpawnBoss()
+{
+	if (bBossSpawned || !GetWorld())
+	{
+		return;
+	}
+
+	bBossSpawned = true;
+
+	TSubclassOf<ACPBossEnemyCharacter> BossEnemyClass = LoadClass<ACPBossEnemyCharacter>(nullptr, TEXT("/Game/Blueprints/BP_CPBossEnemy.BP_CPBossEnemy_C"));
+	if (!BossEnemyClass)
+	{
+		BossEnemyClass = ACPBossEnemyCharacter::StaticClass();
+	}
+
+	GetWorld()->SpawnActor<ACPBossEnemyCharacter>(BossEnemyClass, FVector(2300.0f, -280.0f, 900.0f), FRotator(0.0f, 180.0f, 0.0f));
+}
+
 void ACPGameMode::GenerateCourseLevel()
 {
 	if (bGeneratedLevel || !GetWorld())
@@ -192,33 +209,14 @@ void ACPGameMode::GenerateCourseLevel()
 	SpawnPickup(FVector(-300.0f, 200.0f, 80.0f), ECPPickupType::Collectible);
 	SpawnPickup(FVector(850.0f, 260.0f, 350.0f), ECPPickupType::Collectible);
 	SpawnPickup(FVector(1550.0f, 620.0f, 620.0f), ECPPickupType::Collectible);
+	SpawnPickup(FVector(1450.0f, 250.0f, 620.0f), ECPPickupType::Key);
+	SpawnPickup(FVector(-520.0f, -160.0f, 80.0f), ECPPickupType::Health);
 	SpawnPickup(FVector(900.0f, -520.0f, 620.0f), ECPPickupType::Health);
+	SpawnPickup(FVector(1450.0f, 120.0f, 620.0f), ECPPickupType::Health);
+	SpawnPickup(FVector(2200.0f, -260.0f, 900.0f), ECPPickupType::Health);
 
 	GetWorld()->SpawnActor<ACPQuestDoor>(FVector(2050.0f, 80.0f, 900.0f), FRotator(0.0f, 90.0f, 0.0f));
 	GetWorld()->SpawnActor<ACPFinishZone>(FVector(2450.0f, 0.0f, 900.0f), FRotator::ZeroRotator);
-
-	TSubclassOf<ACPNPCCharacter> NPCClass = LoadClass<ACPNPCCharacter>(nullptr, TEXT("/Game/Blueprints/BP_CPNPC.BP_CPNPC_C"));
-	if (!NPCClass)
-	{
-		NPCClass = ACPNPCCharacter::StaticClass();
-	}
-
-	ACPNPCCharacter* NPC = GetWorld()->SpawnActor<ACPNPCCharacter>(NPCClass, FVector(200.0f, 300.0f, 120.0f), FRotator(0.0f, 180.0f, 0.0f));
-	if (NPC)
-	{
-		NPC->PatrolTag = TEXT("NPCPatrol");
-	}
-
-	AActor* PatrolA = GetWorld()->SpawnActor<AActor>(FVector(150.0f, 300.0f, 80.0f), FRotator::ZeroRotator);
-	AActor* PatrolB = GetWorld()->SpawnActor<AActor>(FVector(500.0f, 300.0f, 80.0f), FRotator::ZeroRotator);
-	if (PatrolA)
-	{
-		PatrolA->Tags.Add(TEXT("NPCPatrol"));
-	}
-	if (PatrolB)
-	{
-		PatrolB->Tags.Add(TEXT("NPCPatrol"));
-	}
 
 	TSubclassOf<ACPMeleeEnemyCharacter> MeleeEnemyClass = LoadClass<ACPMeleeEnemyCharacter>(nullptr, TEXT("/Game/Blueprints/BP_CPMeleeEnemy.BP_CPMeleeEnemy_C"));
 	if (!MeleeEnemyClass)

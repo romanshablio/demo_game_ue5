@@ -66,16 +66,20 @@ FText UCPHUDWidget::GetObjectiveText() const
 
 	const int32 Items = CourseGameState ? CourseGameState->CollectedCollectibles : 0;
 	const int32 Required = CourseGameState ? CourseGameState->RequiredCollectibles : 3;
+	const int32 Enemies = CourseGameState ? CourseGameState->EnemyKills : 0;
+	const int32 RequiredEnemies = CourseGameState ? CourseGameState->RequiredEnemyKillsBeforeBoss : 2;
+	const bool bBossDefeated = CourseGameState && CourseGameState->IsBossDefeated();
 	const int32 Keys = CoursePlayerState ? CoursePlayerState->KeysCollected : 0;
-	const int32 Kills = CoursePlayerState ? CoursePlayerState->EnemiesKilled : 0;
 	const int32 Deaths = CoursePlayerState ? CoursePlayerState->Deaths : 0;
 
 	return FText::FromString(FString::Printf(
-		TEXT("Фрагменты: %d / %d\nКлючи: %d\nВраги: %d\nСмерти: %d"),
+		TEXT("Фрагменты: %d / %d\nКлючи: %d\nВраги: %d / %d\nБосс: %s\nСмерти: %d"),
 		Items,
 		Required,
 		Keys,
-		Kills,
+		Enemies,
+		RequiredEnemies,
+		bBossDefeated ? TEXT("побежден") : TEXT("жив"),
 		Deaths));
 }
 

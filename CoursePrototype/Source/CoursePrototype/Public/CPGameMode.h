@@ -24,6 +24,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category="Level")
 	void FinishLevel(AController* Controller);
 
+	UFUNCTION(BlueprintCallable, Category="Level")
+	void SpawnBoss();
+
 protected:
 	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
 	virtual void BeginPlay() override;
@@ -32,6 +35,7 @@ protected:
 private:
 	TMap<TWeakObjectPtr<AController>, FTransform> CheckpointTransforms;
 	bool bGeneratedLevel = false;
+	bool bBossSpawned = false;
 
 	void RespawnController(AController* Controller);
 	void GenerateCourseLevel();

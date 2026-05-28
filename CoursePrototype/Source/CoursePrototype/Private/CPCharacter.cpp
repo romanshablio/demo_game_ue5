@@ -49,12 +49,12 @@ ACPCharacter::ACPCharacter()
 	InventoryComponent = CreateDefaultSubobject<UCPInventoryComponent>(TEXT("InventoryComponent"));
 
 	AttackCueComponent = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("AttackCueComponent"));
-	AttackCueComponent->SetupAttachment(RootComponent);
+	AttackCueComponent->SetupAttachment(GetMesh(), TEXT("hand_r"));
 	AttackCueComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	AttackCueComponent->SetHiddenInGame(true);
 	AttackCueComponent->SetVisibility(false);
-	AttackCueComponent->SetRelativeLocation(FVector(95.0f, 0.0f, 55.0f));
-	AttackCueComponent->SetRelativeScale3D(FVector(0.32f));
+	AttackCueComponent->SetRelativeLocation(FVector(8.0f, 0.0f, 0.0f));
+	AttackCueComponent->SetRelativeScale3D(FVector(0.12f));
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> AttackCueMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	if (AttackCueMesh.Succeeded())
@@ -234,14 +234,12 @@ void ACPCharacter::Attack()
 
 	PlayAttackVisual();
 
-	const FVector Start = GetActorLocation() + FVector(0.0f, 0.0f, 40.0f) + GetActorForwardVector() * 60.0f;
-	const FVector End = Start + GetActorForwardVector() * AttackRange;
-
-	TArray<FHitResult> Hits;
+	const FVector PunchLocation = AttackCueComponent ? AttackCueComponent->GetComponentLocation() : GetActorLocation() + GetActorForwardVector() * 60.0f + FVector(0.0f, 0.0f, 55.0f);
+	TArray<FOverlapResult> Hits;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(CPAttack), false, this);
-	GetWorld()->SweepMultiByChannel(Hits, Start, End, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(75.0f), Params);
+	GetWorld()->OverlapMultiByChannel(Hits, PunchLocation, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(AttackRange), Params);
 
-	for (const FHitResult& Hit : Hits)
+	for (const FOverlapResult& Hit : Hits)
 	{
 		AActor* HitActor = Hit.GetActor();
 		if (HitActor && HitActor != this)

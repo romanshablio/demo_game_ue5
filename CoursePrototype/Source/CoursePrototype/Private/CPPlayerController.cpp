@@ -16,6 +16,8 @@ void ACPPlayerController::BeginPlay()
 	{
 		HUDWidget->AddToViewport(5);
 	}
+
+	ShowCourseMessage(TEXT("Победите врагов и сразитесь с боссом."), 7.0f);
 }
 
 void ACPPlayerController::SetupInputComponent()
@@ -127,6 +129,6 @@ void ACPPlayerController::ShowCourseMessage(const FString& Message, float Durati
 
 void ACPPlayerController::ShowEndMessage()
 {
-	ShowCourseMessage(TEXT("Уровень завершен. Игра остановлена."), 10.0f);
+	ShowCourseMessage(TEXT("Уровень пройден."), 10.0f);
 	SetShowMouseCursor(true);
 }

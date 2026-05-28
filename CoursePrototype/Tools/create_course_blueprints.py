@@ -8,6 +8,7 @@ BLUEPRINTS = [
     ("BP_CPNPC", "/Script/CoursePrototype.CPNPCCharacter"),
     ("BP_CPMeleeEnemy", "/Script/CoursePrototype.CPMeleeEnemyCharacter"),
     ("BP_CPRangedEnemy", "/Script/CoursePrototype.CPRangedEnemyCharacter"),
+    ("BP_CPBossEnemy", "/Script/CoursePrototype.CPBossEnemyCharacter"),
 ]
 
 

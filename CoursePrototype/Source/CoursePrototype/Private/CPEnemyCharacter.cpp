@@ -1,4 +1,5 @@
 #include "CPEnemyCharacter.h"
+#include "CPGameMode.h"
 #include "CPGameState.h"
 #include "CPHealthComponent.h"
 #include "CPPlayerController.h"
@@ -38,12 +39,12 @@ ACPEnemyCharacter::ACPEnemyCharacter()
 	}
 
 	AttackCueComponent = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("AttackCueComponent"));
-	AttackCueComponent->SetupAttachment(RootComponent);
+	AttackCueComponent->SetupAttachment(GetMesh(), TEXT("hand_r"));
 	AttackCueComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	AttackCueComponent->SetHiddenInGame(true);
 	AttackCueComponent->SetVisibility(false);
-	AttackCueComponent->SetRelativeLocation(FVector(95.0f, 0.0f, 55.0f));
-	AttackCueComponent->SetRelativeScale3D(FVector(0.32f));
+	AttackCueComponent->SetRelativeLocation(FVector(8.0f, 0.0f, 0.0f));
+	AttackCueComponent->SetRelativeScale3D(FVector(0.12f));
 
 	if (MarkerMesh.Succeeded())
 	{
@@ -242,10 +243,35 @@ float ACPEnemyCharacter::TakeDamage(float DamageAmount, FDamageEvent const& Dama
 
 void ACPEnemyCharacter::HandleDeath(AActor* DeadActor)
 {
+	ACPPlayerController* PC = Cast<ACPPlayerController>(UGameplayStatics::GetPlayerController(this, 0));
+
 	if (ACPGameState* CourseGameState = GetWorld()->GetGameState<ACPGameState>())
 	{
 		APlayerState* InstigatorPlayerState = LastDamageInstigator.IsValid() ? LastDamageInstigator->PlayerState : nullptr;
-		CourseGameState->AddEnemyKill(InstigatorPlayerState);
+		if (bIsBoss)
+		{
+			CourseGameState->AddBossKill(InstigatorPlayerState);
+			CourseGameState->MarkLevelComplete();
+			if (ACPGameMode* CourseGameMode = GetWorld()->GetAuthGameMode<ACPGameMode>())
+			{
+				CourseGameMode->FinishLevel(PC);
+			}
+		}
+		else
+		{
+			CourseGameState->AddEnemyKill(InstigatorPlayerState);
+			if (CourseGameState->AreRegularEnemiesDefeated())
+			{
+				if (PC)
+				{
+					PC->ShowCourseMessage(TEXT("Победите босса"), 6.0f);
+				}
+				if (ACPGameMode* CourseGameMode = GetWorld()->GetAuthGameMode<ACPGameMode>())
+				{
+					CourseGameMode->SpawnBoss();
+				}
+			}
+		}
 	}
 
 	Destroy();
@@ -254,20 +280,22 @@ void ACPEnemyCharacter::HandleDeath(AActor* DeadActor)
 ACPMeleeEnemyCharacter::ACPMeleeEnemyCharacter()
 {
 	AttackRange = 160.0f;
-	AttackDamage = 20.0f;
-	AttackCooldown = 1.1f;
+	AttackDamage = 12.0f;
+	AttackCooldown = 1.35f;
 	GuardRadius = 850.0f;
 	EnemyColor = FLinearColor(1.0f, 0.02f, 0.0f);
+	HealthComponent->MaxHealth = 75.0f;
 	GetCharacterMovement()->MaxWalkSpeed = 380.0f;
 }
 
 ACPRangedEnemyCharacter::ACPRangedEnemyCharacter()
 {
 	AttackRange = 170.0f;
-	AttackDamage = 12.0f;
-	AttackCooldown = 1.3f;
+	AttackDamage = 8.0f;
+	AttackCooldown = 1.45f;
 	GuardRadius = 1200.0f;
 	EnemyColor = FLinearColor(0.75f, 0.05f, 1.0f);
+	HealthComponent->MaxHealth = 75.0f;
 	GetCharacterMovement()->MaxWalkSpeed = 430.0f;
 }
 
@@ -306,4 +334,19 @@ void ACPRangedEnemyCharacter::AttackPlayer(ACharacter* PlayerCharacter)
 	{
 		PC->ShowCourseMessage(TEXT("Фиолетовый враг ударил тебя."), 1.5f);
 	}
+}
+
+ACPBossEnemyCharacter::ACPBossEnemyCharacter()
+{
+	bIsBoss = true;
+	AttackRange = 190.0f;
+	AttackDamage = 14.0f;
+	AttackCooldown = 1.5f;
+	GuardRadius = 1400.0f;
+	EnemyColor = FLinearColor(0.02f, 0.18f, 1.0f);
+	HealthComponent->MaxHealth = 150.0f;
+	EnemyColorMarker->SetRelativeScale3D(FVector(0.9f));
+	AttackCueComponent->SetRelativeScale3D(FVector(0.2f));
+	GetMesh()->SetRelativeScale3D(FVector(1.25f));
+	GetCharacterMovement()->MaxWalkSpeed = 340.0f;
 }
