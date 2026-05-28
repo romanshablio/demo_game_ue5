@@ -74,7 +74,7 @@ public:
 	ECPEnemyState EnemyState = ECPEnemyState::Guard;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Debug")
-	bool bDrawDebugZones = true;
+	bool bDrawDebugZones = false;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss")
 	bool bIsBoss = false;
