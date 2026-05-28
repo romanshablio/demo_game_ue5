@@ -1,5 +1,6 @@
 #include "CPPlayerController.h"
 #include "CPCharacter.h"
+#include "CPHUDWidget.h"
 #include "CPStatsWidget.h"
 #include "Blueprint/UserWidget.h"
 #include "Engine/Engine.h"
@@ -9,6 +10,12 @@ void ACPPlayerController::BeginPlay()
 	Super::BeginPlay();
 	SetShowMouseCursor(false);
 	SetInputMode(FInputModeGameOnly());
+
+	HUDWidget = CreateWidget<UCPHUDWidget>(this, UCPHUDWidget::StaticClass());
+	if (HUDWidget)
+	{
+		HUDWidget->AddToViewport(5);
+	}
 }
 
 void ACPPlayerController::SetupInputComponent()
@@ -23,6 +30,7 @@ void ACPPlayerController::SetupInputComponent()
 	InputComponent->BindAction(TEXT("Jump"), IE_Released, this, &ACPPlayerController::StopJump);
 	InputComponent->BindAction(TEXT("Interact"), IE_Pressed, this, &ACPPlayerController::Interact);
 	InputComponent->BindAction(TEXT("Attack"), IE_Pressed, this, &ACPPlayerController::Attack);
+	InputComponent->BindAction(TEXT("Shoot"), IE_Pressed, this, &ACPPlayerController::Shoot);
 	InputComponent->BindAction(TEXT("Stats"), IE_Pressed, this, &ACPPlayerController::ToggleStats);
 }
 
@@ -87,6 +95,14 @@ void ACPPlayerController::Attack()
 	if (ACPCharacter* Character = Cast<ACPCharacter>(GetPawn()))
 	{
 		Character->Attack();
+	}
+}
+
+void ACPPlayerController::Shoot()
+{
+	if (ACPCharacter* Character = Cast<ACPCharacter>(GetPawn()))
+	{
+		Character->Shoot();
 	}
 }
 

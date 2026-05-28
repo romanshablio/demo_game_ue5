@@ -7,6 +7,8 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
 
 ACPEnemyCharacter::ACPEnemyCharacter()
@@ -19,6 +21,18 @@ ACPEnemyCharacter::ACPEnemyCharacter()
 	GetCharacterMovement()->MaxWalkSpeed = 340.0f;
 
 	HealthComponent = CreateDefaultSubobject<UCPHealthComponent>(TEXT("HealthComponent"));
+
+	EnemyColorMarker = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("EnemyColorMarker"));
+	EnemyColorMarker->SetupAttachment(RootComponent);
+	EnemyColorMarker->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	EnemyColorMarker->SetRelativeLocation(FVector(0.0f, 0.0f, 135.0f));
+	EnemyColorMarker->SetRelativeScale3D(FVector(0.45f));
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> MarkerMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	if (MarkerMesh.Succeeded())
+	{
+		EnemyColorMarker->SetStaticMesh(MarkerMesh.Object);
+	}
 
 	static ConstructorHelpers::FObjectFinder<USkeletalMesh> MeshAsset(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Manny_Simple.SKM_Manny_Simple"));
 	if (MeshAsset.Succeeded())
@@ -40,6 +54,7 @@ void ACPEnemyCharacter::BeginPlay()
 	Super::BeginPlay();
 	GuardLocation = GetActorLocation();
 	HealthComponent->OnDeath.AddDynamic(this, &ACPEnemyCharacter::HandleDeath);
+	ApplyEnemyColor();
 }
 
 void ACPEnemyCharacter::Tick(float DeltaTime)
@@ -115,6 +130,37 @@ void ACPEnemyCharacter::AttackPlayer(ACharacter* PlayerCharacter)
 	UGameplayStatics::ApplyDamage(PlayerCharacter, AttackDamage, GetController(), this, nullptr);
 }
 
+void ACPEnemyCharacter::ApplyEnemyColor()
+{
+	UMaterialInterface* BaseMaterial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	if (!BaseMaterial)
+	{
+		BaseMaterial = GetMesh()->GetMaterial(0);
+	}
+
+	for (int32 MaterialIndex = 0; MaterialIndex < GetMesh()->GetNumMaterials(); MaterialIndex++)
+	{
+		UMaterialInstanceDynamic* DynamicMaterial = UMaterialInstanceDynamic::Create(BaseMaterial, this);
+		if (DynamicMaterial)
+		{
+			DynamicMaterial->SetVectorParameterValue(TEXT("Color"), EnemyColor);
+			DynamicMaterial->SetVectorParameterValue(TEXT("BaseColor"), EnemyColor);
+			GetMesh()->SetMaterial(MaterialIndex, DynamicMaterial);
+		}
+	}
+
+	if (EnemyColorMarker && BaseMaterial)
+	{
+		UMaterialInstanceDynamic* MarkerMaterial = UMaterialInstanceDynamic::Create(BaseMaterial, this);
+		if (MarkerMaterial)
+		{
+			MarkerMaterial->SetVectorParameterValue(TEXT("Color"), EnemyColor);
+			MarkerMaterial->SetVectorParameterValue(TEXT("BaseColor"), EnemyColor);
+			EnemyColorMarker->SetMaterial(0, MarkerMaterial);
+		}
+	}
+}
+
 float ACPEnemyCharacter::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
 {
 	LastDamageInstigator = EventInstigator;
@@ -139,6 +185,7 @@ ACPMeleeEnemyCharacter::ACPMeleeEnemyCharacter()
 	AttackDamage = 20.0f;
 	AttackCooldown = 1.1f;
 	GuardRadius = 850.0f;
+	EnemyColor = FLinearColor(1.0f, 0.02f, 0.0f);
 	GetCharacterMovement()->MaxWalkSpeed = 380.0f;
 }
 
@@ -148,6 +195,7 @@ ACPRangedEnemyCharacter::ACPRangedEnemyCharacter()
 	AttackDamage = 10.0f;
 	AttackCooldown = 1.8f;
 	GuardRadius = 1200.0f;
+	EnemyColor = FLinearColor(0.75f, 0.05f, 1.0f);
 	GetCharacterMovement()->MaxWalkSpeed = 260.0f;
 }
 

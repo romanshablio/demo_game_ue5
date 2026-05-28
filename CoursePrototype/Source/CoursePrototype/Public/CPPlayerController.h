@@ -5,6 +5,7 @@
 #include "CPPlayerController.generated.h"
 
 class UCPStatsWidget;
+class UCPHUDWidget;
 
 UCLASS()
 class COURSEPROTOTYPE_API ACPPlayerController : public APlayerController
@@ -26,6 +27,9 @@ private:
 	UPROPERTY()
 	UCPStatsWidget* StatsWidget = nullptr;
 
+	UPROPERTY()
+	UCPHUDWidget* HUDWidget = nullptr;
+
 	void MoveForward(float Value);
 	void MoveRight(float Value);
 	void Turn(float Value);
@@ -34,5 +38,6 @@ private:
 	void StopJump();
 	void Interact();
 	void Attack();
+	void Shoot();
 	void ToggleStats();
 };

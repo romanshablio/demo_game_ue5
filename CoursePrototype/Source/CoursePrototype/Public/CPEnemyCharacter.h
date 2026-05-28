@@ -5,6 +5,7 @@
 #include "CPEnemyCharacter.generated.h"
 
 class UCPHealthComponent;
+class UStaticMeshComponent;
 
 UENUM(BlueprintType)
 enum class ECPEnemyState : uint8
@@ -24,6 +25,12 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
 	UCPHealthComponent* HealthComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
+	UStaticMeshComponent* EnemyColorMarker;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Visual")
+	FLinearColor EnemyColor = FLinearColor(1.0f, 0.05f, 0.02f);
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="AI")
 	float GuardRadius = 900.0f;
@@ -50,6 +57,7 @@ protected:
 	virtual void Tick(float DeltaTime) override;
 	virtual void UpdateCombat(ACharacter* PlayerCharacter, float Distance);
 	virtual void AttackPlayer(ACharacter* PlayerCharacter);
+	void ApplyEnemyColor();
 
 	UFUNCTION()
 	virtual void HandleDeath(AActor* DeadActor);

@@ -9,9 +9,9 @@ TSharedRef<SWidget> UCPStatsWidget::RebuildWidget()
 	return SNew(SBorder)
 		.Padding(16.0f)
 		[
-			SNew(STextBlock)
-			.Text(GetStatsText())
-		];
+				SNew(STextBlock)
+				.Text_UObject(this, &UCPStatsWidget::GetStatsText)
+			];
 }
 
 FText UCPStatsWidget::GetStatsText() const

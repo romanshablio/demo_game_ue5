@@ -5,6 +5,7 @@
 #include "CPInventoryComponent.h"
 #include "CPNPCCharacter.h"
 #include "CPPlayerController.h"
+#include "CPProjectile.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -17,7 +18,7 @@
 
 ACPCharacter::ACPCharacter()
 {
-	PrimaryActorTick.bCanEverTick = false;
+	PrimaryActorTick.bCanEverTick = true;
 
 	GetCapsuleComponent()->InitCapsuleSize(42.0f, 96.0f);
 	bUseControllerRotationPitch = false;
@@ -41,6 +42,7 @@ ACPCharacter::ACPCharacter()
 
 	HealthComponent = CreateDefaultSubobject<UCPHealthComponent>(TEXT("HealthComponent"));
 	InventoryComponent = CreateDefaultSubobject<UCPInventoryComponent>(TEXT("InventoryComponent"));
+	ProjectileClass = ACPProjectile::StaticClass();
 
 	static ConstructorHelpers::FObjectFinder<USkeletalMesh> MeshAsset(TEXT("/Game/Characters/Mannequins/Meshes/SKM_Quinn_Simple.SKM_Quinn_Simple"));
 	if (MeshAsset.Succeeded())
@@ -61,6 +63,65 @@ void ACPCharacter::BeginPlay()
 {
 	Super::BeginPlay();
 	HealthComponent->OnDeath.AddDynamic(this, &ACPCharacter::HandleDeath);
+}
+
+void ACPCharacter::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	if (HealthComponent->bIsDead)
+	{
+		return;
+	}
+
+	if (GetActorLocation().Z <= FallDeathZ)
+	{
+		if (ACPPlayerController* PC = Cast<ACPPlayerController>(GetController()))
+		{
+			PC->ShowCourseMessage(TEXT("Падение. Респавн через 2 секунды."), 2.0f);
+		}
+		HealthComponent->ApplyHealthChange(-HealthComponent->MaxHealth, this);
+		return;
+	}
+
+	if (GetCharacterMovement()->IsFalling())
+	{
+		const float DownSpeed = FMath::Abs(FMath::Min(GetVelocity().Z, 0.0f));
+		LastFallSpeed = FMath::Max(LastFallSpeed, DownSpeed);
+	}
+}
+
+void ACPCharacter::Landed(const FHitResult& Hit)
+{
+	Super::Landed(Hit);
+
+	if (HealthComponent->bIsDead)
+	{
+		LastFallSpeed = 0.0f;
+		return;
+	}
+
+	if (LastFallSpeed >= FatalFallSpeed)
+	{
+		if (ACPPlayerController* PC = Cast<ACPPlayerController>(GetController()))
+		{
+			PC->ShowCourseMessage(TEXT("Смертельное падение. Респавн через 2 секунды."), 2.0f);
+		}
+		HealthComponent->ApplyHealthChange(-HealthComponent->MaxHealth, this);
+	}
+	else if (LastFallSpeed >= DamagingFallSpeed)
+	{
+		const float Alpha = FMath::Clamp((LastFallSpeed - DamagingFallSpeed) / (FatalFallSpeed - DamagingFallSpeed), 0.0f, 1.0f);
+		const float FallDamage = FMath::Lerp(20.0f, 80.0f, Alpha);
+		HealthComponent->ApplyHealthChange(-FallDamage, this);
+
+		if (ACPPlayerController* PC = Cast<ACPPlayerController>(GetController()))
+		{
+			PC->ShowCourseMessage(FString::Printf(TEXT("Урон от падения: %.0f"), FallDamage), 1.5f);
+		}
+	}
+
+	LastFallSpeed = 0.0f;
 }
 
 void ACPCharacter::Interact()
@@ -124,6 +185,11 @@ void ACPCharacter::Interact()
 
 void ACPCharacter::Attack()
 {
+	if (HealthComponent->bIsDead)
+	{
+		return;
+	}
+
 	const FVector Start = GetActorLocation() + FVector(0.0f, 0.0f, 40.0f) + GetActorForwardVector() * 60.0f;
 	const FVector End = Start + GetActorForwardVector() * AttackRange;
 
@@ -143,6 +209,39 @@ void ACPCharacter::Attack()
 			}
 			return;
 		}
+	}
+}
+
+void ACPCharacter::Shoot()
+{
+	if (HealthComponent->bIsDead || !ProjectileClass)
+	{
+		return;
+	}
+
+	const float TimeSeconds = GetWorld()->GetTimeSeconds();
+	if (TimeSeconds < NextShootTime)
+	{
+		return;
+	}
+	NextShootTime = TimeSeconds + ShootCooldown;
+
+	const FRotator AimRotation = GetController() ? GetController()->GetControlRotation() : GetActorRotation();
+	const FVector Direction = AimRotation.Vector();
+	const FVector SpawnLocation = FollowCamera
+		? FollowCamera->GetComponentLocation() + Direction * 90.0f
+		: GetActorLocation() + FVector(0.0f, 0.0f, 60.0f) + Direction * 90.0f;
+
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.Owner = this;
+	SpawnParams.Instigator = this;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	ACPProjectile* Projectile = GetWorld()->SpawnActor<ACPProjectile>(ProjectileClass, SpawnLocation, AimRotation, SpawnParams);
+	if (Projectile)
+	{
+		Projectile->Damage = ShootDamage;
+		Projectile->Launch(Direction);
 	}
 }
 

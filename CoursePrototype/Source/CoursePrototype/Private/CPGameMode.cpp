@@ -22,7 +22,12 @@
 
 ACPGameMode::ACPGameMode()
 {
+	static ConstructorHelpers::FClassFinder<APawn> PlayerPawnClass(TEXT("/Game/Blueprints/BP_CPCharacter"));
 	DefaultPawnClass = ACPCharacter::StaticClass();
+	if (PlayerPawnClass.Succeeded())
+	{
+		DefaultPawnClass = PlayerPawnClass.Class;
+	}
 	PlayerControllerClass = ACPPlayerController::StaticClass();
 	GameStateClass = ACPGameState::StaticClass();
 	PlayerStateClass = ACPPlayerState::StaticClass();
@@ -192,7 +197,13 @@ void ACPGameMode::GenerateCourseLevel()
 	GetWorld()->SpawnActor<ACPQuestDoor>(FVector(2050.0f, 80.0f, 900.0f), FRotator(0.0f, 90.0f, 0.0f));
 	GetWorld()->SpawnActor<ACPFinishZone>(FVector(2450.0f, 0.0f, 900.0f), FRotator::ZeroRotator);
 
-	ACPNPCCharacter* NPC = GetWorld()->SpawnActor<ACPNPCCharacter>(FVector(200.0f, 300.0f, 120.0f), FRotator(0.0f, 180.0f, 0.0f));
+	TSubclassOf<ACPNPCCharacter> NPCClass = LoadClass<ACPNPCCharacter>(nullptr, TEXT("/Game/Blueprints/BP_CPNPC.BP_CPNPC_C"));
+	if (!NPCClass)
+	{
+		NPCClass = ACPNPCCharacter::StaticClass();
+	}
+
+	ACPNPCCharacter* NPC = GetWorld()->SpawnActor<ACPNPCCharacter>(NPCClass, FVector(200.0f, 300.0f, 120.0f), FRotator(0.0f, 180.0f, 0.0f));
 	if (NPC)
 	{
 		NPC->PatrolTag = TEXT("NPCPatrol");
@@ -209,6 +220,18 @@ void ACPGameMode::GenerateCourseLevel()
 		PatrolB->Tags.Add(TEXT("NPCPatrol"));
 	}
 
-	GetWorld()->SpawnActor<ACPMeleeEnemyCharacter>(FVector(820.0f, 420.0f, 350.0f), FRotator(0.0f, -90.0f, 0.0f));
-	GetWorld()->SpawnActor<ACPRangedEnemyCharacter>(FVector(1640.0f, 720.0f, 620.0f), FRotator(0.0f, -90.0f, 0.0f));
+	TSubclassOf<ACPMeleeEnemyCharacter> MeleeEnemyClass = LoadClass<ACPMeleeEnemyCharacter>(nullptr, TEXT("/Game/Blueprints/BP_CPMeleeEnemy.BP_CPMeleeEnemy_C"));
+	if (!MeleeEnemyClass)
+	{
+		MeleeEnemyClass = ACPMeleeEnemyCharacter::StaticClass();
+	}
+
+	TSubclassOf<ACPRangedEnemyCharacter> RangedEnemyClass = LoadClass<ACPRangedEnemyCharacter>(nullptr, TEXT("/Game/Blueprints/BP_CPRangedEnemy.BP_CPRangedEnemy_C"));
+	if (!RangedEnemyClass)
+	{
+		RangedEnemyClass = ACPRangedEnemyCharacter::StaticClass();
+	}
+
+	GetWorld()->SpawnActor<ACPMeleeEnemyCharacter>(MeleeEnemyClass, FVector(820.0f, 420.0f, 350.0f), FRotator(0.0f, -90.0f, 0.0f));
+	GetWorld()->SpawnActor<ACPRangedEnemyCharacter>(RangedEnemyClass, FVector(1640.0f, 720.0f, 620.0f), FRotator(0.0f, -90.0f, 0.0f));
 }
