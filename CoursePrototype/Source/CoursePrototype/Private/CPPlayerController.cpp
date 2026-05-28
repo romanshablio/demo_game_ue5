@@ -8,6 +8,7 @@ void ACPPlayerController::BeginPlay()
 {
 	Super::BeginPlay();
 	SetShowMouseCursor(false);
+	SetInputMode(FInputModeGameOnly());
 }
 
 void ACPPlayerController::SetupInputComponent()

@@ -10,6 +10,10 @@
 #include "CPPlayerController.h"
 #include "CPPlayerState.h"
 #include "CPQuestDoor.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/SkyLight.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
@@ -110,6 +114,20 @@ void ACPGameMode::GenerateCourseLevel()
 	}
 
 	bGeneratedLevel = true;
+
+	ADirectionalLight* SunLight = GetWorld()->SpawnActor<ADirectionalLight>(FVector(-250.0f, -300.0f, 900.0f), FRotator(-45.0f, -35.0f, 0.0f));
+	if (SunLight && SunLight->GetLightComponent())
+	{
+		SunLight->GetLightComponent()->SetIntensity(8.0f);
+	}
+
+	ASkyLight* SkyLight = GetWorld()->SpawnActor<ASkyLight>(FVector::ZeroVector, FRotator::ZeroRotator);
+	if (SkyLight && SkyLight->GetLightComponent())
+	{
+		SkyLight->GetLightComponent()->SetIntensity(1.5f);
+		SkyLight->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+		SkyLight->GetLightComponent()->RecaptureSky();
+	}
 
 	UStaticMesh* CubeMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 	UStaticMesh* RampMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/LevelPrototyping/Meshes/SM_Ramp.SM_Ramp"));

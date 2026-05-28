@@ -64,7 +64,8 @@ TSharedRef<SWidget> UCPMenuWidget::RebuildWidget()
 
 FReply UCPMenuWidget::HandleStartClicked()
 {
-	UGameplayStatics::OpenLevel(this, FName(TEXT("L_GameLevel")), true, TEXT("game=/Script/CoursePrototype.CPGameMode"));
+	RemoveFromParent();
+	UGameplayStatics::OpenLevel(this, FName(TEXT("/Game/Maps/L_GameLevel")), true, TEXT("game=/Script/CoursePrototype.CPGameMode"));
 	return FReply::Handled();
 }
 
