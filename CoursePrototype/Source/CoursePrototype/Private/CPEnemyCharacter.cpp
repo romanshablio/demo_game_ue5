@@ -1,4 +1,5 @@
 #include "CPEnemyCharacter.h"
+#include "CPEnemyHealthWidget.h"
 #include "CPGameMode.h"
 #include "CPGameState.h"
 #include "CPHealthComponent.h"
@@ -8,6 +9,7 @@
 #include "Animation/AnimSequence.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/WidgetComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -26,17 +28,15 @@ ACPEnemyCharacter::ACPEnemyCharacter()
 
 	HealthComponent = CreateDefaultSubobject<UCPHealthComponent>(TEXT("HealthComponent"));
 
-	EnemyColorMarker = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("EnemyColorMarker"));
-	EnemyColorMarker->SetupAttachment(RootComponent);
-	EnemyColorMarker->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	EnemyColorMarker->SetRelativeLocation(FVector(0.0f, 0.0f, 135.0f));
-	EnemyColorMarker->SetRelativeScale3D(FVector(0.45f));
+	HealthBarComponent = CreateDefaultSubobject<UWidgetComponent>(TEXT("HealthBarComponent"));
+	HealthBarComponent->SetupAttachment(RootComponent);
+	HealthBarComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	HealthBarComponent->SetRelativeLocation(FVector(0.0f, 0.0f, 145.0f));
+	HealthBarComponent->SetWidgetSpace(EWidgetSpace::Screen);
+	HealthBarComponent->SetDrawSize(FVector2D(120.0f, 18.0f));
+	HealthBarComponent->SetWidgetClass(UCPEnemyHealthWidget::StaticClass());
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> MarkerMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-	if (MarkerMesh.Succeeded())
-	{
-		EnemyColorMarker->SetStaticMesh(MarkerMesh.Object);
-	}
 
 	AttackCueComponent = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("AttackCueComponent"));
 	AttackCueComponent->SetupAttachment(GetMesh(), TEXT("hand_r"));
@@ -82,6 +82,16 @@ void ACPEnemyCharacter::BeginPlay()
 	{
 		DefaultAnimInstanceClass = GetMesh()->GetAnimInstance()->GetClass();
 	}
+
+	if (HealthBarComponent)
+	{
+		HealthBarComponent->InitWidget();
+		if (UCPEnemyHealthWidget* HealthWidget = Cast<UCPEnemyHealthWidget>(HealthBarComponent->GetUserWidgetObject()))
+		{
+			HealthWidget->SetEnemy(this);
+		}
+	}
+
 	ApplyEnemyColor();
 }
 
@@ -175,17 +185,6 @@ void ACPEnemyCharacter::ApplyEnemyColor()
 			DynamicMaterial->SetVectorParameterValue(TEXT("Color"), EnemyColor);
 			DynamicMaterial->SetVectorParameterValue(TEXT("BaseColor"), EnemyColor);
 			GetMesh()->SetMaterial(MaterialIndex, DynamicMaterial);
-		}
-	}
-
-	if (EnemyColorMarker && BaseMaterial)
-	{
-		UMaterialInstanceDynamic* MarkerMaterial = UMaterialInstanceDynamic::Create(BaseMaterial, this);
-		if (MarkerMaterial)
-		{
-			MarkerMaterial->SetVectorParameterValue(TEXT("Color"), EnemyColor);
-			MarkerMaterial->SetVectorParameterValue(TEXT("BaseColor"), EnemyColor);
-			EnemyColorMarker->SetMaterial(0, MarkerMaterial);
 		}
 	}
 
@@ -345,8 +344,9 @@ ACPBossEnemyCharacter::ACPBossEnemyCharacter()
 	GuardRadius = 1400.0f;
 	EnemyColor = FLinearColor(0.02f, 0.18f, 1.0f);
 	HealthComponent->MaxHealth = 150.0f;
-	EnemyColorMarker->SetRelativeScale3D(FVector(0.9f));
 	AttackCueComponent->SetRelativeScale3D(FVector(0.2f));
+	HealthBarComponent->SetRelativeLocation(FVector(0.0f, 0.0f, 190.0f));
+	HealthBarComponent->SetDrawSize(FVector2D(150.0f, 20.0f));
 	GetMesh()->SetRelativeScale3D(FVector(1.25f));
 	GetCharacterMovement()->MaxWalkSpeed = 340.0f;
 }

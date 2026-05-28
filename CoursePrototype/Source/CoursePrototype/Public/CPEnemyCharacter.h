@@ -8,6 +8,7 @@ class UAnimSequence;
 class UAnimInstance;
 class UCPHealthComponent;
 class UStaticMeshComponent;
+class UWidgetComponent;
 
 UENUM(BlueprintType)
 enum class ECPEnemyState : uint8
@@ -28,11 +29,11 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
 	UCPHealthComponent* HealthComponent;
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
-	UStaticMeshComponent* EnemyColorMarker;
-
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Combat")
 	UStaticMeshComponent* AttackCueComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="UI")
+	UWidgetComponent* HealthBarComponent;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Visual")
 	FLinearColor EnemyColor = FLinearColor(1.0f, 0.05f, 0.02f);

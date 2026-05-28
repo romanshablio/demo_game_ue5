@@ -42,7 +42,7 @@ public:
 	float AttackDamage = 25.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat")
-	float AttackRange = 70.0f;
+	float AttackRange = 95.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat")
 	float AttackAnimationTime = 0.45f;

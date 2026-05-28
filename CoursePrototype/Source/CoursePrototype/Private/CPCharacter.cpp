@@ -235,9 +235,10 @@ void ACPCharacter::Attack()
 	PlayAttackVisual();
 
 	const FVector PunchLocation = AttackCueComponent ? AttackCueComponent->GetComponentLocation() : GetActorLocation() + GetActorForwardVector() * 60.0f + FVector(0.0f, 0.0f, 55.0f);
+	const FVector DamageLocation = PunchLocation + GetActorForwardVector() * 35.0f;
 	TArray<FOverlapResult> Hits;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(CPAttack), false, this);
-	GetWorld()->OverlapMultiByChannel(Hits, PunchLocation, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(AttackRange), Params);
+	GetWorld()->OverlapMultiByChannel(Hits, DamageLocation, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeSphere(AttackRange), Params);
 
 	for (const FOverlapResult& Hit : Hits)
 	{
