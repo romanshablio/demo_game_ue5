@@ -6,6 +6,14 @@
 
 class UCPHealthComponent;
 
+UENUM(BlueprintType)
+enum class ECPNPCState : uint8
+{
+	Patrol,
+	Interaction,
+	ReturnToPatrol
+};
+
 UCLASS()
 class COURSEPROTOTYPE_API ACPNPCCharacter : public ACharacter
 {
@@ -21,7 +29,25 @@ public:
 	float InteractionDistance = 280.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="AI")
+	float ResumePatrolDistance = 420.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="AI")
 	float PatrolAcceptRadius = 80.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="AI")
+	float PatrolSpeed = 220.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="AI")
+	float ReturnSpeed = 260.0f;
+
+	UPROPERTY(EditInstanceOnly, BlueprintReadWrite, Category="AI")
+	TArray<AActor*> PatrolPoints;
+
+	UPROPERTY(BlueprintReadOnly, Category="AI")
+	ECPNPCState NPCState = ECPNPCState::Patrol;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Debug")
+	bool bDrawDebugZones = true;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
 	UCPHealthComponent* HealthComponent;
@@ -34,12 +60,14 @@ protected:
 	virtual void Tick(float DeltaTime) override;
 
 private:
-	UPROPERTY()
-	TArray<AActor*> PatrolPoints;
-
 	int32 PatrolIndex = 0;
 	bool bGaveKey = false;
 
 	void FindPatrolPoints();
-	void UpdatePatrol();
+	void TickStateMachine(APawn* PlayerPawn);
+	void SetNPCState(ECPNPCState NewState);
+	void UpdatePatrol(float Speed);
+	void UpdateInteraction(APawn* PlayerPawn);
+	void UpdateReturnToPatrol(float Speed);
+	void DrawDebugZones() const;
 };

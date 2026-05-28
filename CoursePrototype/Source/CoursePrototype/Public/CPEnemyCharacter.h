@@ -15,7 +15,8 @@ enum class ECPEnemyState : uint8
 {
 	Guard,
 	Chase,
-	Return
+	Attack,
+	ReturnToGuard
 };
 
 UCLASS()
@@ -45,13 +46,22 @@ public:
 	UAnimSequence* AttackAnimation;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="AI")
-	float GuardRadius = 900.0f;
+	float DetectionRadius = 900.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="AI")
-	float AttackRange = 160.0f;
+	float AttackRadius = 160.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="AI")
-	float ReturnDelay = 3.0f;
+	float ChaseAfterLostTime = 3.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="AI")
+	float GuardSpeed = 180.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="AI")
+	float ChaseSpeed = 380.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="AI")
+	float ReturnSpeed = 260.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat")
 	float AttackDamage = 15.0f;
@@ -62,6 +72,9 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category="AI")
 	ECPEnemyState EnemyState = ECPEnemyState::Guard;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Debug")
+	bool bDrawDebugZones = true;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss")
 	bool bIsBoss = false;
 
@@ -70,11 +83,17 @@ public:
 protected:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;
-	virtual void UpdateCombat(ACharacter* PlayerCharacter, float Distance);
+	virtual void TickStateMachine(ACharacter* PlayerCharacter);
+	virtual void UpdateGuard(ACharacter* PlayerCharacter, float DistanceToGuard);
+	virtual void UpdateChase(ACharacter* PlayerCharacter, float DistanceToEnemy, bool bPlayerInDetection);
+	virtual void UpdateAttack(ACharacter* PlayerCharacter, float DistanceToEnemy, bool bPlayerInDetection);
+	virtual void UpdateReturnToGuard(ACharacter* PlayerCharacter, bool bPlayerInDetection);
 	virtual void AttackPlayer(ACharacter* PlayerCharacter);
+	void SetEnemyState(ECPEnemyState NewState);
 	void ApplyEnemyColor();
 	void PlayAttackVisual();
 	void ResetAttackVisual();
+	void DrawDebugZones() const;
 
 	UFUNCTION()
 	virtual void HandleDeath(AActor* DeadActor);
@@ -108,7 +127,6 @@ public:
 	ACPRangedEnemyCharacter();
 
 protected:
-	virtual void UpdateCombat(ACharacter* PlayerCharacter, float Distance) override;
 	virtual void AttackPlayer(ACharacter* PlayerCharacter) override;
 };
 

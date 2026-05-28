@@ -5,6 +5,7 @@
 #include "CPFinishZone.h"
 #include "CPGameState.h"
 #include "CPLevelBlock.h"
+#include "CPNPCCharacter.h"
 #include "CPPickableActor.h"
 #include "CPPlayerController.h"
 #include "CPPlayerState.h"
@@ -13,6 +14,7 @@
 #include "Components/SkyLightComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/SkyLight.h"
+#include "Engine/TargetPoint.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
@@ -214,6 +216,38 @@ void ACPGameMode::GenerateCourseLevel()
 	SpawnPickup(FVector(900.0f, -520.0f, 620.0f), ECPPickupType::Health);
 	SpawnPickup(FVector(1450.0f, 120.0f, 620.0f), ECPPickupType::Health);
 	SpawnPickup(FVector(2200.0f, -260.0f, 900.0f), ECPPickupType::Health);
+
+	auto SpawnPatrolPoint = [this](const FVector& Location)
+	{
+		ATargetPoint* PatrolPoint = GetWorld()->SpawnActor<ATargetPoint>(Location, FRotator::ZeroRotator);
+		if (PatrolPoint)
+		{
+			PatrolPoint->Tags.AddUnique(TEXT("NPCPatrol"));
+		}
+		return PatrolPoint;
+	};
+
+	ATargetPoint* NPCPatrolPointA = SpawnPatrolPoint(FVector(620.0f, -280.0f, 350.0f));
+	ATargetPoint* NPCPatrolPointB = SpawnPatrolPoint(FVector(1080.0f, -280.0f, 350.0f));
+	ATargetPoint* NPCPatrolPointC = SpawnPatrolPoint(FVector(1080.0f, 260.0f, 350.0f));
+	ATargetPoint* NPCPatrolPointD = SpawnPatrolPoint(FVector(620.0f, 260.0f, 350.0f));
+
+	TSubclassOf<ACPNPCCharacter> NPCClass = LoadClass<ACPNPCCharacter>(nullptr, TEXT("/Game/Blueprints/BP_CPNPC.BP_CPNPC_C"));
+	if (!NPCClass)
+	{
+		NPCClass = ACPNPCCharacter::StaticClass();
+	}
+
+	// Мирный NPC стоит на второй платформе, чтобы не путаться со стартом игрока.
+	ACPNPCCharacter* FriendlyNPC = GetWorld()->SpawnActor<ACPNPCCharacter>(NPCClass, FVector(620.0f, -280.0f, 350.0f), FRotator(0.0f, 45.0f, 0.0f));
+	if (FriendlyNPC)
+	{
+		FriendlyNPC->PatrolPoints = {NPCPatrolPointA, NPCPatrolPointB, NPCPatrolPointC, NPCPatrolPointD};
+		FriendlyNPC->InteractionDistance = 260.0f;
+		FriendlyNPC->ResumePatrolDistance = 460.0f;
+		FriendlyNPC->PatrolSpeed = 210.0f;
+		FriendlyNPC->ReturnSpeed = 260.0f;
+	}
 
 	GetWorld()->SpawnActor<ACPQuestDoor>(FVector(2050.0f, 80.0f, 900.0f), FRotator(0.0f, 90.0f, 0.0f));
 	GetWorld()->SpawnActor<ACPFinishZone>(FVector(2450.0f, 0.0f, 900.0f), FRotator::ZeroRotator);

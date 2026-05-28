@@ -10,6 +10,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/WidgetComponent.h"
+#include "DrawDebugHelpers.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -24,7 +25,7 @@ ACPEnemyCharacter::ACPEnemyCharacter()
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 
 	GetCapsuleComponent()->InitCapsuleSize(42.0f, 96.0f);
-	GetCharacterMovement()->MaxWalkSpeed = 340.0f;
+	GetCharacterMovement()->MaxWalkSpeed = GuardSpeed;
 
 	HealthComponent = CreateDefaultSubobject<UCPHealthComponent>(TEXT("HealthComponent"));
 
@@ -78,6 +79,8 @@ void ACPEnemyCharacter::BeginPlay()
 	Super::BeginPlay();
 	GuardLocation = GetActorLocation();
 	HealthComponent->OnDeath.AddDynamic(this, &ACPEnemyCharacter::HandleDeath);
+	SetEnemyState(ECPEnemyState::Guard);
+
 	if (!DefaultAnimInstanceClass && GetMesh()->GetAnimInstance())
 	{
 		DefaultAnimInstanceClass = GetMesh()->GetAnimInstance()->GetClass();
@@ -105,55 +108,119 @@ void ACPEnemyCharacter::Tick(float DeltaTime)
 		return;
 	}
 
-	const float Distance = FVector::Dist(PlayerCharacter->GetActorLocation(), GuardLocation);
-	const float TimeSeconds = GetWorld()->GetTimeSeconds();
+	TickStateMachine(PlayerCharacter);
+	DrawDebugZones();
+}
 
-	if (Distance <= GuardRadius || (EnemyState == ECPEnemyState::Chase && TimeSeconds - LastPlayerSeenTime <= ReturnDelay))
+void ACPEnemyCharacter::TickStateMachine(ACharacter* PlayerCharacter)
+{
+	if (!PlayerCharacter)
 	{
-		EnemyState = ECPEnemyState::Chase;
-		LastPlayerSeenTime = TimeSeconds;
-		UpdateCombat(PlayerCharacter, FVector::Dist(PlayerCharacter->GetActorLocation(), GetActorLocation()));
 		return;
 	}
 
-	if (EnemyState == ECPEnemyState::Chase && TimeSeconds - LastPlayerSeenTime > ReturnDelay)
+	const float DistanceToGuard = FVector::Dist(PlayerCharacter->GetActorLocation(), GuardLocation);
+	const float DistanceToEnemy = FVector::Dist(PlayerCharacter->GetActorLocation(), GetActorLocation());
+	const bool bPlayerInDetection = DistanceToGuard <= DetectionRadius;
+
+	if (bPlayerInDetection)
 	{
-		EnemyState = ECPEnemyState::Return;
+		LastPlayerSeenTime = GetWorld()->GetTimeSeconds();
 	}
 
-	if (EnemyState == ECPEnemyState::Return)
+	// FSM держит явные состояния: охрана, преследование, атака, возврат.
+	switch (EnemyState)
 	{
-		if (FVector::DistSquared(GetActorLocation(), GuardLocation) <= FMath::Square(90.0f))
-		{
-			EnemyState = ECPEnemyState::Guard;
-			return;
-		}
-
-		if (AAIController* AIController = Cast<AAIController>(GetController()))
-		{
-			AIController->MoveToLocation(GuardLocation, 80.0f);
-		}
-		AddMovementInput((GuardLocation - GetActorLocation()).GetSafeNormal(), 0.8f);
+	case ECPEnemyState::Guard:
+		UpdateGuard(PlayerCharacter, DistanceToGuard);
+		break;
+	case ECPEnemyState::Chase:
+		UpdateChase(PlayerCharacter, DistanceToEnemy, bPlayerInDetection);
+		break;
+	case ECPEnemyState::Attack:
+		UpdateAttack(PlayerCharacter, DistanceToEnemy, bPlayerInDetection);
+		break;
+	case ECPEnemyState::ReturnToGuard:
+		UpdateReturnToGuard(PlayerCharacter, bPlayerInDetection);
+		break;
+	default:
+		break;
 	}
 }
 
-void ACPEnemyCharacter::UpdateCombat(ACharacter* PlayerCharacter, float Distance)
+void ACPEnemyCharacter::UpdateGuard(ACharacter* PlayerCharacter, float DistanceToGuard)
 {
-	if (Distance <= AttackRange)
+	GetCharacterMovement()->MaxWalkSpeed = GuardSpeed;
+
+	if (DistanceToGuard <= DetectionRadius)
 	{
-		if (AAIController* AIController = Cast<AAIController>(GetController()))
-		{
-			AIController->StopMovement();
-		}
-		AttackPlayer(PlayerCharacter);
+		SetEnemyState(ECPEnemyState::Chase);
+	}
+}
+
+void ACPEnemyCharacter::UpdateChase(ACharacter* PlayerCharacter, float DistanceToEnemy, bool bPlayerInDetection)
+{
+	if (!bPlayerInDetection && GetWorld()->GetTimeSeconds() - LastPlayerSeenTime > ChaseAfterLostTime)
+	{
+		SetEnemyState(ECPEnemyState::ReturnToGuard);
+		return;
+	}
+
+	if (DistanceToEnemy <= AttackRadius)
+	{
+		SetEnemyState(ECPEnemyState::Attack);
+		return;
+	}
+
+	GetCharacterMovement()->MaxWalkSpeed = ChaseSpeed;
+	if (AAIController* AIController = Cast<AAIController>(GetController()))
+	{
+		AIController->MoveToActor(PlayerCharacter, AttackRadius * 0.7f);
+	}
+	AddMovementInput((PlayerCharacter->GetActorLocation() - GetActorLocation()).GetSafeNormal(), 1.0f);
+}
+
+void ACPEnemyCharacter::UpdateAttack(ACharacter* PlayerCharacter, float DistanceToEnemy, bool bPlayerInDetection)
+{
+	if (!bPlayerInDetection && GetWorld()->GetTimeSeconds() - LastPlayerSeenTime > ChaseAfterLostTime)
+	{
+		SetEnemyState(ECPEnemyState::ReturnToGuard);
+		return;
+	}
+
+	if (DistanceToEnemy > AttackRadius)
+	{
+		SetEnemyState(ECPEnemyState::Chase);
 		return;
 	}
 
 	if (AAIController* AIController = Cast<AAIController>(GetController()))
 	{
-		AIController->MoveToActor(PlayerCharacter, AttackRange * 0.7f);
+		AIController->StopMovement();
 	}
-	AddMovementInput((PlayerCharacter->GetActorLocation() - GetActorLocation()).GetSafeNormal(), 1.0f);
+	AttackPlayer(PlayerCharacter);
+}
+
+void ACPEnemyCharacter::UpdateReturnToGuard(ACharacter* PlayerCharacter, bool bPlayerInDetection)
+{
+	if (bPlayerInDetection)
+	{
+		SetEnemyState(ECPEnemyState::Chase);
+		return;
+	}
+
+	if (FVector::DistSquared(GetActorLocation(), GuardLocation) <= FMath::Square(90.0f))
+	{
+		SetEnemyState(ECPEnemyState::Guard);
+		return;
+	}
+
+	GetCharacterMovement()->MaxWalkSpeed = ReturnSpeed;
+	if (AAIController* AIController = Cast<AAIController>(GetController()))
+	{
+		AIController->MoveToLocation(GuardLocation, 80.0f);
+	}
+	AddMovementInput((GuardLocation - GetActorLocation()).GetSafeNormal(), 0.8f);
 }
 
 void ACPEnemyCharacter::AttackPlayer(ACharacter* PlayerCharacter)
@@ -167,6 +234,16 @@ void ACPEnemyCharacter::AttackPlayer(ACharacter* PlayerCharacter)
 	NextAttackTime = TimeSeconds + AttackCooldown;
 	PlayAttackVisual();
 	UGameplayStatics::ApplyDamage(PlayerCharacter, AttackDamage, GetController(), this, nullptr);
+}
+
+void ACPEnemyCharacter::SetEnemyState(ECPEnemyState NewState)
+{
+	if (EnemyState == NewState)
+	{
+		return;
+	}
+
+	EnemyState = NewState;
 }
 
 void ACPEnemyCharacter::ApplyEnemyColor()
@@ -233,6 +310,18 @@ void ACPEnemyCharacter::ResetAttackVisual()
 	}
 }
 
+void ACPEnemyCharacter::DrawDebugZones() const
+{
+	if (!bDrawDebugZones || !GetWorld())
+	{
+		return;
+	}
+
+	DrawDebugSphere(GetWorld(), GuardLocation, DetectionRadius, 32, FColor::Red, false, 0.0f, 0, 1.5f);
+	DrawDebugSphere(GetWorld(), GetActorLocation(), AttackRadius, 20, FColor::Yellow, false, 0.0f, 0, 1.0f);
+	DrawDebugSphere(GetWorld(), GuardLocation, 45.0f, 12, FColor(255, 165, 0), false, 0.0f, 0, 2.0f);
+}
+
 float ACPEnemyCharacter::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
 {
 	LastDamageInstigator = EventInstigator;
@@ -278,43 +367,26 @@ void ACPEnemyCharacter::HandleDeath(AActor* DeadActor)
 
 ACPMeleeEnemyCharacter::ACPMeleeEnemyCharacter()
 {
-	AttackRange = 160.0f;
+	AttackRadius = 160.0f;
 	AttackDamage = 12.0f;
 	AttackCooldown = 1.35f;
-	GuardRadius = 850.0f;
+	DetectionRadius = 850.0f;
 	EnemyColor = FLinearColor(1.0f, 0.02f, 0.0f);
 	HealthComponent->MaxHealth = 75.0f;
-	GetCharacterMovement()->MaxWalkSpeed = 380.0f;
+	ChaseSpeed = 380.0f;
+	GetCharacterMovement()->MaxWalkSpeed = ChaseSpeed;
 }
 
 ACPRangedEnemyCharacter::ACPRangedEnemyCharacter()
 {
-	AttackRange = 170.0f;
+	AttackRadius = 170.0f;
 	AttackDamage = 8.0f;
 	AttackCooldown = 1.45f;
-	GuardRadius = 1200.0f;
+	DetectionRadius = 1200.0f;
 	EnemyColor = FLinearColor(0.75f, 0.05f, 1.0f);
 	HealthComponent->MaxHealth = 75.0f;
-	GetCharacterMovement()->MaxWalkSpeed = 430.0f;
-}
-
-void ACPRangedEnemyCharacter::UpdateCombat(ACharacter* PlayerCharacter, float Distance)
-{
-	if (Distance <= AttackRange)
-	{
-		if (AAIController* AIController = Cast<AAIController>(GetController()))
-		{
-			AIController->StopMovement();
-		}
-		AttackPlayer(PlayerCharacter);
-		return;
-	}
-
-	if (AAIController* AIController = Cast<AAIController>(GetController()))
-	{
-		AIController->MoveToActor(PlayerCharacter, AttackRange * 0.7f);
-	}
-	AddMovementInput((PlayerCharacter->GetActorLocation() - GetActorLocation()).GetSafeNormal(), 1.0f);
+	ChaseSpeed = 430.0f;
+	GetCharacterMovement()->MaxWalkSpeed = ChaseSpeed;
 }
 
 void ACPRangedEnemyCharacter::AttackPlayer(ACharacter* PlayerCharacter)
@@ -338,15 +410,16 @@ void ACPRangedEnemyCharacter::AttackPlayer(ACharacter* PlayerCharacter)
 ACPBossEnemyCharacter::ACPBossEnemyCharacter()
 {
 	bIsBoss = true;
-	AttackRange = 190.0f;
+	AttackRadius = 190.0f;
 	AttackDamage = 14.0f;
 	AttackCooldown = 1.5f;
-	GuardRadius = 1400.0f;
+	DetectionRadius = 1400.0f;
 	EnemyColor = FLinearColor(0.02f, 0.18f, 1.0f);
 	HealthComponent->MaxHealth = 150.0f;
 	AttackCueComponent->SetRelativeScale3D(FVector(0.2f));
 	HealthBarComponent->SetRelativeLocation(FVector(0.0f, 0.0f, 190.0f));
 	HealthBarComponent->SetDrawSize(FVector2D(150.0f, 20.0f));
 	GetMesh()->SetRelativeScale3D(FVector(1.25f));
-	GetCharacterMovement()->MaxWalkSpeed = 340.0f;
+	ChaseSpeed = 340.0f;
+	GetCharacterMovement()->MaxWalkSpeed = ChaseSpeed;
 }
