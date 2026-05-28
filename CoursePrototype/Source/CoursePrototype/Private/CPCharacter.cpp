@@ -1,5 +1,6 @@
 #include "CPCharacter.h"
 #include "CPGameMode.h"
+#include "CPEnemyCharacter.h"
 #include "CPHealthComponent.h"
 #include "CPInteractableActor.h"
 #include "CPInventoryComponent.h"
@@ -256,6 +257,31 @@ void ACPCharacter::Attack()
 			if (ACPPlayerController* PC = Cast<ACPPlayerController>(GetController()))
 			{
 				PC->ShowCourseMessage(TEXT("Атака попала по цели."), 1.5f);
+			}
+			return;
+		}
+	}
+
+	TArray<AActor*> BossActors;
+	UGameplayStatics::GetAllActorsOfClass(this, ACPBossEnemyCharacter::StaticClass(), BossActors);
+	for (AActor* BossActor : BossActors)
+	{
+		ACPEnemyCharacter* Boss = Cast<ACPEnemyCharacter>(BossActor);
+		if (!Boss || Boss->HealthComponent->bIsDead)
+		{
+			continue;
+		}
+
+		const FVector DirectionToBoss = (Boss->GetActorLocation() - GetActorLocation()).GetSafeNormal();
+		const float FacingDot = FVector::DotProduct(GetActorForwardVector(), DirectionToBoss);
+		const FVector BossHitLocation = Boss->GetActorLocation() + FVector(0.0f, 0.0f, 70.0f);
+		const float BossHitDistance = AttackRange + 170.0f;
+		if (FacingDot > 0.1f && FVector::DistSquared(DamageLocation, BossHitLocation) <= FMath::Square(BossHitDistance))
+		{
+			UGameplayStatics::ApplyDamage(Boss, AttackDamage, GetController(), this, nullptr);
+			if (ACPPlayerController* PC = Cast<ACPPlayerController>(GetController()))
+			{
+				PC->ShowCourseMessage(TEXT("Атака попала по боссу."), 1.5f);
 			}
 			return;
 		}

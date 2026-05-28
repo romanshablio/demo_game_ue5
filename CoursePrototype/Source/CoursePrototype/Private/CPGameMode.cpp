@@ -260,6 +260,17 @@ void ACPGameMode::GenerateCourseLevel()
 		return Block;
 	};
 
+	auto SpawnWall = [this, CubeMesh](const FVector& Location, const FVector& Scale)
+	{
+		ACPLevelBlock* Wall = GetWorld()->SpawnActor<ACPLevelBlock>(Location, FRotator::ZeroRotator);
+		if (Wall)
+		{
+			Wall->SetMesh(CubeMesh);
+			Wall->SetActorScale3D(Scale);
+		}
+		return Wall;
+	};
+
 	auto SpawnRamp = [this, RampMesh](const FVector& Location, const FRotator& Rotation, const FVector& Scale)
 	{
 		ACPLevelBlock* Ramp = GetWorld()->SpawnActor<ACPLevelBlock>(Location, Rotation);
@@ -279,6 +290,36 @@ void ACPGameMode::GenerateCourseLevel()
 	SpawnBlock(FVector(360.0f, 0.0f, 85.0f), FVector(1.0f, 4.0f, 2.0f));
 	SpawnBlock(FVector(1180.0f, 240.0f, 360.0f), FVector(1.0f, 1.0f, 2.2f));
 	SpawnBlock(FVector(1980.0f, 240.0f, 640.0f), FVector(1.0f, 1.0f, 2.4f));
+
+	// Низкие борта не дают AI случайно сходить за край платформ.
+	SpawnWall(FVector(0.0f, 700.0f, 35.0f), FVector(18.0f, 0.22f, 1.2f));
+	SpawnWall(FVector(0.0f, -700.0f, 35.0f), FVector(18.0f, 0.22f, 1.2f));
+	SpawnWall(FVector(-900.0f, 0.0f, 35.0f), FVector(0.22f, 14.0f, 1.2f));
+	SpawnWall(FVector(900.0f, 500.0f, 35.0f), FVector(0.22f, 4.0f, 1.2f));
+	SpawnWall(FVector(900.0f, -500.0f, 35.0f), FVector(0.22f, 4.0f, 1.2f));
+
+	SpawnWall(FVector(850.0f, 400.0f, 312.0f), FVector(8.0f, 0.22f, 1.2f));
+	SpawnWall(FVector(850.0f, -400.0f, 312.0f), FVector(8.0f, 0.22f, 1.2f));
+	SpawnWall(FVector(450.0f, 300.0f, 312.0f), FVector(0.22f, 2.0f, 1.2f));
+	SpawnWall(FVector(450.0f, -300.0f, 312.0f), FVector(0.22f, 2.0f, 1.2f));
+	SpawnWall(FVector(1250.0f, -230.0f, 312.0f), FVector(0.22f, 3.4f, 1.2f));
+
+	SpawnWall(FVector(1550.0f, 870.0f, 582.0f), FVector(7.0f, 0.22f, 1.2f));
+	SpawnWall(FVector(1550.0f, 170.0f, 582.0f), FVector(7.0f, 0.22f, 1.2f));
+	SpawnWall(FVector(1200.0f, 520.0f, 582.0f), FVector(0.22f, 7.0f, 1.2f));
+	SpawnWall(FVector(1900.0f, 735.0f, 582.0f), FVector(0.22f, 2.7f, 1.2f));
+	SpawnWall(FVector(1900.0f, 335.0f, 582.0f), FVector(0.22f, 1.9f, 1.2f));
+
+	SpawnWall(FVector(2300.0f, 400.0f, 862.0f), FVector(8.0f, 0.22f, 1.2f));
+	SpawnWall(FVector(2300.0f, -400.0f, 862.0f), FVector(8.0f, 0.22f, 1.2f));
+	SpawnWall(FVector(2700.0f, 0.0f, 862.0f), FVector(0.22f, 8.0f, 1.2f));
+	SpawnWall(FVector(1900.0f, 300.0f, 862.0f), FVector(0.22f, 2.0f, 1.2f));
+	SpawnWall(FVector(1900.0f, -300.0f, 862.0f), FVector(0.22f, 2.0f, 1.2f));
+
+	SpawnWall(FVector(850.0f, -320.0f, 582.0f), FVector(4.0f, 0.22f, 1.2f));
+	SpawnWall(FVector(850.0f, -720.0f, 582.0f), FVector(4.0f, 0.22f, 1.2f));
+	SpawnWall(FVector(650.0f, -520.0f, 582.0f), FVector(0.22f, 4.0f, 1.2f));
+	SpawnWall(FVector(1050.0f, -520.0f, 582.0f), FVector(0.22f, 4.0f, 1.2f));
 
 	SpawnRamp(FVector(430.0f, 0.0f, 90.0f), FRotator(0.0f, 0.0f, 0.0f), FVector(6.0f, 3.0f, 2.0f));
 	SpawnRamp(FVector(1180.0f, 280.0f, 360.0f), FRotator(0.0f, 35.0f, 0.0f), FVector(5.5f, 3.0f, 2.0f));

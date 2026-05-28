@@ -443,6 +443,7 @@ void ACPRangedEnemyCharacter::AttackPlayer(ACharacter* PlayerCharacter)
 ACPBossEnemyCharacter::ACPBossEnemyCharacter()
 {
 	bIsBoss = true;
+	GetCapsuleComponent()->SetCapsuleSize(78.0f, 125.0f);
 	AttackRadius = 190.0f;
 	AttackDamage = 14.0f;
 	AttackCooldown = 1.5f;
