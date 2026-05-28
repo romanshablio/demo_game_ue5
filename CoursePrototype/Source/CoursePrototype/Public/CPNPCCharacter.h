@@ -47,7 +47,7 @@ public:
 	ECPNPCState NPCState = ECPNPCState::Patrol;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Debug")
-	bool bDrawDebugZones = true;
+	bool bDrawDebugZones = false;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category="Components")
 	UCPHealthComponent* HealthComponent;

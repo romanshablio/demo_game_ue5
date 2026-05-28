@@ -12,6 +12,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/WidgetComponent.h"
 #include "DrawDebugHelpers.h"
+#include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -313,7 +314,7 @@ void ACPEnemyCharacter::ResetAttackVisual()
 
 void ACPEnemyCharacter::DrawDebugZones() const
 {
-	if (!bDrawDebugZones || !GetWorld())
+	if (!bDrawDebugZones || !GetWorld() || GetWorld()->IsGameWorld())
 	{
 		return;
 	}

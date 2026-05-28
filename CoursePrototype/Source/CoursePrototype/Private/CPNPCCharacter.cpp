@@ -8,6 +8,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "DrawDebugHelpers.h"
+#include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -244,7 +245,7 @@ void ACPNPCCharacter::UpdateReturnToPatrol(float Speed)
 
 void ACPNPCCharacter::DrawDebugZones() const
 {
-	if (!bDrawDebugZones || !GetWorld())
+	if (!bDrawDebugZones || !GetWorld() || GetWorld()->IsGameWorld())
 	{
 		return;
 	}
