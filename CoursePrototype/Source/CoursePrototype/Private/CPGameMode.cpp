@@ -1,7 +1,9 @@
 #include "CPGameMode.h"
 #include "CPCharacter.h"
 #include "CPCheckpoint.h"
+#include "CPChestActor.h"
 #include "CPEnemyCharacter.h"
+#include "CPEquippableActor.h"
 #include "CPFinishZone.h"
 #include "CPGameState.h"
 #include "CPLevelBlock.h"
@@ -15,6 +17,7 @@
 #include "Engine/DirectionalLight.h"
 #include "Engine/SkyLight.h"
 #include "Engine/TargetPoint.h"
+#include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
@@ -37,6 +40,7 @@ ACPGameMode::ACPGameMode()
 void ACPGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
 {
 	Super::InitGame(MapName, Options, ErrorMessage);
+	bStartRequestedFromOptions = UGameplayStatics::ParseOption(Options, TEXT("Started")) == TEXT("1") || UGameplayStatics::HasOption(Options, TEXT("Started"));
 	GenerateCourseLevel();
 }
 
@@ -44,12 +48,15 @@ void ACPGameMode::BeginPlay()
 {
 	Super::BeginPlay();
 	GenerateCourseLevel();
+	ConfigureGameState();
 }
 
 void ACPGameMode::HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer)
 {
 	GenerateCourseLevel();
 	Super::HandleStartingNewPlayer_Implementation(NewPlayer);
+	ConfigureGameState();
+	ApplyStartupState(NewPlayer);
 }
 
 void ACPGameMode::SetCheckpoint(AController* Controller, const FTransform& CheckpointTransform)
@@ -100,16 +107,73 @@ void ACPGameMode::RespawnController(AController* Controller)
 	{
 		RestartPlayer(Controller);
 	}
+
+	if (ACPPlayerController* PC = Cast<ACPPlayerController>(Controller))
+	{
+		const ACPGameState* CourseGameState = GetGameState<ACPGameState>();
+		if (CourseGameState && CourseGameState->bGameStarted && !CourseGameState->bLevelComplete)
+		{
+			PC->SetGameplayInputEnabled(true);
+		}
+		else
+		{
+			PC->ShowStartScreen();
+		}
+	}
 }
 
 void ACPGameMode::FinishLevel(AController* Controller)
 {
+	if (ACPGameState* CourseGameState = GetGameState<ACPGameState>())
+	{
+		if (CourseGameState->bLevelComplete)
+		{
+			return;
+		}
+		CourseGameState->MarkLevelComplete();
+	}
+
 	if (ACPPlayerController* PC = Cast<ACPPlayerController>(Controller))
 	{
 		PC->ShowEndMessage();
 	}
+	else if (ACPPlayerController* FirstPC = Cast<ACPPlayerController>(UGameplayStatics::GetPlayerController(this, 0)))
+	{
+		FirstPC->ShowEndMessage();
+	}
 
 	UGameplayStatics::SetGamePaused(this, true);
+}
+
+void ACPGameMode::StartLevel(APlayerController* StartingPlayer)
+{
+	ConfigureGameState();
+
+	if (ACPGameState* CourseGameState = GetGameState<ACPGameState>())
+	{
+		CourseGameState->MarkGameStarted();
+	}
+
+	UGameplayStatics::SetGamePaused(this, false);
+
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		if (ACPPlayerController* PC = Cast<ACPPlayerController>(It->Get()))
+		{
+			PC->HideStartScreen();
+			PC->SetGameplayInputEnabled(true);
+			PC->ShowCourseMessage(FString::Printf(TEXT("Победи врагов, собери %d души, открой сундук и забери реликвию."), RequiredSoulsToFinish), 7.0f);
+		}
+	}
+}
+
+void ACPGameMode::CheckLevelCompletion(AController* Controller)
+{
+	const ACPGameState* CourseGameState = GetGameState<ACPGameState>();
+	if (CourseGameState && CourseGameState->AreLevelObjectivesComplete())
+	{
+		FinishLevel(Controller);
+	}
 }
 
 void ACPGameMode::SpawnBoss()
@@ -128,6 +192,35 @@ void ACPGameMode::SpawnBoss()
 	}
 
 	GetWorld()->SpawnActor<ACPBossEnemyCharacter>(BossEnemyClass, FVector(2300.0f, -280.0f, 900.0f), FRotator(0.0f, 180.0f, 0.0f));
+}
+
+void ACPGameMode::ApplyStartupState(APlayerController* NewPlayer)
+{
+	ACPPlayerController* PC = Cast<ACPPlayerController>(NewPlayer);
+	if (!PC)
+	{
+		return;
+	}
+
+	const ACPGameState* CourseGameState = GetGameState<ACPGameState>();
+	if (bStartRequestedFromOptions || (CourseGameState && CourseGameState->bGameStarted))
+	{
+		StartLevel(PC);
+	}
+	else
+	{
+		PC->ShowStartScreen();
+	}
+}
+
+void ACPGameMode::ConfigureGameState() const
+{
+	if (ACPGameState* CourseGameState = GetGameState<ACPGameState>())
+	{
+		CourseGameState->RequiredSouls = RequiredSoulsToFinish;
+		CourseGameState->RequiredEnemyKillsBeforeBoss = RequiredRegularEnemiesBeforeBoss;
+		CourseGameState->RequiredCollectibles = 0;
+	}
 }
 
 void ACPGameMode::GenerateCourseLevel()
@@ -198,24 +291,43 @@ void ACPGameMode::GenerateCourseLevel()
 	GetWorld()->SpawnActor<ACPCheckpoint>(FVector(850.0f, -260.0f, 350.0f), FRotator::ZeroRotator);
 	GetWorld()->SpawnActor<ACPCheckpoint>(FVector(1550.0f, 300.0f, 620.0f), FRotator::ZeroRotator);
 
-	auto SpawnPickup = [this](const FVector& Location, ECPPickupType PickupType)
+	auto SpawnPickup = [this](const FVector& Location, ECPPickupType PickupType, int32 Amount = 1, FString Name = TEXT("Предмет"))
 	{
 		ACPPickableActor* Pickup = GetWorld()->SpawnActor<ACPPickableActor>(Location, FRotator::ZeroRotator);
 		if (Pickup)
 		{
 			Pickup->PickupType = PickupType;
+			Pickup->PickupAmount = Amount;
+			Pickup->PickupName = Name;
+			Pickup->RefreshPickupVisual();
 		}
 		return Pickup;
 	};
 
-	SpawnPickup(FVector(-300.0f, 200.0f, 80.0f), ECPPickupType::Collectible);
-	SpawnPickup(FVector(850.0f, 260.0f, 350.0f), ECPPickupType::Collectible);
-	SpawnPickup(FVector(1550.0f, 620.0f, 620.0f), ECPPickupType::Collectible);
+	SpawnPickup(FVector(-300.0f, 200.0f, 80.0f), ECPPickupType::Resource, 1, TEXT("Руда"));
+	SpawnPickup(FVector(850.0f, 260.0f, 350.0f), ECPPickupType::Resource, 1, TEXT("Руда"));
+	SpawnPickup(FVector(1550.0f, 620.0f, 620.0f), ECPPickupType::Item, 1, TEXT("Записка"));
 	SpawnPickup(FVector(1450.0f, 250.0f, 620.0f), ECPPickupType::Key);
 	SpawnPickup(FVector(-520.0f, -160.0f, 80.0f), ECPPickupType::Health);
 	SpawnPickup(FVector(900.0f, -520.0f, 620.0f), ECPPickupType::Health);
 	SpawnPickup(FVector(1450.0f, 120.0f, 620.0f), ECPPickupType::Health);
 	SpawnPickup(FVector(2200.0f, -260.0f, 900.0f), ECPPickupType::Health);
+
+	auto SpawnEquipable = [this](const FVector& Location, ECPEquippableType Type, const FString& Name, float WeaponDamage)
+	{
+		ACPEquippableActor* Equipable = GetWorld()->SpawnActor<ACPEquippableActor>(Location, FRotator::ZeroRotator);
+		if (Equipable)
+		{
+			Equipable->EquipableType = Type;
+			Equipable->EquipableName = Name;
+			Equipable->WeaponDamage = WeaponDamage;
+		}
+		return Equipable;
+	};
+
+	SpawnEquipable(FVector(-120.0f, -300.0f, 85.0f), ECPEquippableType::Weapon, TEXT("Учебный меч"), 32.0f);
+	SpawnEquipable(FVector(980.0f, -420.0f, 620.0f), ECPEquippableType::Equipment, TEXT("Легкая броня"), 0.0f);
+	SpawnEquipable(FVector(1500.0f, 420.0f, 620.0f), ECPEquippableType::Usable, TEXT("Малое зелье"), 0.0f);
 
 	auto SpawnPatrolPoint = [this](const FVector& Location)
 	{
@@ -249,7 +361,14 @@ void ACPGameMode::GenerateCourseLevel()
 		FriendlyNPC->ReturnSpeed = 260.0f;
 	}
 
-	GetWorld()->SpawnActor<ACPQuestDoor>(FVector(2050.0f, 80.0f, 900.0f), FRotator(0.0f, 90.0f, 0.0f));
+	if (ACPQuestDoor* Door = GetWorld()->SpawnActor<ACPQuestDoor>(FVector(2050.0f, 80.0f, 900.0f), FRotator(0.0f, 90.0f, 0.0f)))
+	{
+		Door->bRequireCollectibles = false;
+	}
+	if (ACPChestActor* Chest = GetWorld()->SpawnActor<ACPChestActor>(FVector(2440.0f, 260.0f, 900.0f), FRotator(0.0f, 180.0f, 0.0f)))
+	{
+		Chest->RequiredSouls = RequiredSoulsToFinish;
+	}
 	GetWorld()->SpawnActor<ACPFinishZone>(FVector(2450.0f, 0.0f, 900.0f), FRotator::ZeroRotator);
 
 	TSubclassOf<ACPMeleeEnemyCharacter> MeleeEnemyClass = LoadClass<ACPMeleeEnemyCharacter>(nullptr, TEXT("/Game/Blueprints/BP_CPMeleeEnemy.BP_CPMeleeEnemy_C"));

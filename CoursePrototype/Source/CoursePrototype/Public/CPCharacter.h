@@ -42,6 +42,9 @@ public:
 	float AttackDamage = 25.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat")
+	float UnarmedAttackDamage = 25.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat")
 	float AttackRange = 95.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Combat")
@@ -64,6 +67,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category="Combat")
 	void Attack();
+
+	UFUNCTION(BlueprintCallable, Category="Equipment")
+	void EquipWeapon(const FString& WeaponName, float NewAttackDamage);
 
 	virtual float TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser) override;
 

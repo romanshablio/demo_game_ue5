@@ -1,6 +1,11 @@
 #include "CPGameState.h"
 #include "CPPlayerState.h"
 
+void ACPGameState::MarkGameStarted()
+{
+	bGameStarted = true;
+}
+
 void ACPGameState::AddCollectible(APlayerState* PlayerState)
 {
 	CollectedCollectibles++;
@@ -10,9 +15,43 @@ void ACPGameState::AddCollectible(APlayerState* PlayerState)
 	}
 }
 
+void ACPGameState::AddSoul(APlayerState* PlayerState, int32 Amount)
+{
+	const int32 SafeAmount = FMath::Max(Amount, 0);
+	CollectedSouls += SafeAmount;
+	if (ACPPlayerState* CoursePlayerState = Cast<ACPPlayerState>(PlayerState))
+	{
+		CoursePlayerState->AddSoul(SafeAmount);
+	}
+}
+
+void ACPGameState::AddResource(APlayerState* PlayerState, int32 Amount)
+{
+	const int32 SafeAmount = FMath::Max(Amount, 0);
+	CollectedResources += SafeAmount;
+	if (ACPPlayerState* CoursePlayerState = Cast<ACPPlayerState>(PlayerState))
+	{
+		CoursePlayerState->AddResource(SafeAmount);
+	}
+}
+
 void ACPGameState::AddDoorOpened()
 {
 	OpenedDoors++;
+}
+
+void ACPGameState::SetChestOpened()
+{
+	bChestOpened = true;
+}
+
+void ACPGameState::SetFinalItemCollected(APlayerState* PlayerState)
+{
+	bFinalItemCollected = true;
+	if (ACPPlayerState* CoursePlayerState = Cast<ACPPlayerState>(PlayerState))
+	{
+		CoursePlayerState->AddFinalItem();
+	}
 }
 
 void ACPGameState::AddEnemyKill(APlayerState* PlayerState)
@@ -46,6 +85,16 @@ bool ACPGameState::IsBossDefeated() const
 bool ACPGameState::HasEnoughCollectibles() const
 {
 	return CollectedCollectibles >= RequiredCollectibles;
+}
+
+bool ACPGameState::HasEnoughSouls() const
+{
+	return CollectedSouls >= RequiredSouls;
+}
+
+bool ACPGameState::AreLevelObjectivesComplete() const
+{
+	return HasEnoughSouls() && bChestOpened && bFinalItemCollected;
 }
 
 void ACPGameState::MarkLevelComplete()

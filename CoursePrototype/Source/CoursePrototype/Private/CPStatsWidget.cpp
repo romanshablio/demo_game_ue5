@@ -21,17 +21,25 @@ FText UCPStatsWidget::GetStatsText() const
 
 	const int32 Items = CoursePlayerState ? CoursePlayerState->ItemsCollected : 0;
 	const int32 Keys = CoursePlayerState ? CoursePlayerState->KeysCollected : 0;
+	const int32 Souls = CoursePlayerState ? CoursePlayerState->SoulsCollected : 0;
+	const int32 Resources = CoursePlayerState ? CoursePlayerState->ResourcesCollected : 0;
 	const int32 Kills = CoursePlayerState ? CoursePlayerState->EnemiesKilled : 0;
 	const int32 Deaths = CoursePlayerState ? CoursePlayerState->Deaths : 0;
 	const int32 Checkpoints = CoursePlayerState ? CoursePlayerState->CheckpointsReached : 0;
-	const int32 Required = CourseGameState ? CourseGameState->RequiredCollectibles : 3;
+	const int32 RequiredSouls = CourseGameState ? CourseGameState->RequiredSouls : 3;
+	const float CurrentHealth = CoursePlayerState ? CoursePlayerState->CurrentHealth : 0.0f;
+	const FString EquippedWeapon = CoursePlayerState ? CoursePlayerState->EquippedWeapon : TEXT("Кулаки");
 
 	return FText::FromString(FString::Printf(
-		TEXT("Статистика\nПредметы: %d / %d\nКлючи: %d\nВраги: %d\nСмерти: %d\nЧекпоинты: %d"),
+		TEXT("Статистика\nДуши: %d / %d\nРесурсы: %d\nПредметы: %d\nКлючи: %d\nВраги: %d\nСмерти: %d\nЧекпоинты: %d\nЗдоровье: %.0f\nОружие: %s"),
+		Souls,
+		RequiredSouls,
+		Resources,
 		Items,
-		Required,
 		Keys,
 		Kills,
 		Deaths,
-		Checkpoints));
+		Checkpoints,
+		CurrentHealth,
+		*EquippedWeapon));
 }

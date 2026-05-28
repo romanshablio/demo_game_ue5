@@ -9,6 +9,7 @@ class UAnimInstance;
 class UCPHealthComponent;
 class UStaticMeshComponent;
 class UWidgetComponent;
+class ACPPickableActor;
 
 UENUM(BlueprintType)
 enum class ECPEnemyState : uint8
@@ -78,6 +79,12 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Boss")
 	bool bIsBoss = false;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Rewards")
+	int32 SoulReward = 1;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Rewards")
+	TSubclassOf<ACPPickableActor> SoulDropClass;
+
 	virtual float TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser) override;
 
 protected:
@@ -94,6 +101,7 @@ protected:
 	void PlayAttackVisual();
 	void ResetAttackVisual();
 	void DrawDebugZones() const;
+	void DropSoul();
 
 	UFUNCTION()
 	virtual void HandleDeath(AActor* DeadActor);

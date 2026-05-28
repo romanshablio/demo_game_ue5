@@ -1,16 +1,31 @@
 #include "CPPickableActor.h"
 #include "CPCharacter.h"
+#include "CPGameMode.h"
 #include "CPGameState.h"
 #include "CPHealthComponent.h"
 #include "CPInventoryComponent.h"
 #include "CPPlayerController.h"
 #include "CPPlayerState.h"
 #include "Components/StaticMeshComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 
 ACPPickableActor::ACPPickableActor()
 {
 	InteractionText = TEXT("Предмет");
 	MeshComponent->SetRelativeScale3D(FVector(0.35f));
+}
+
+void ACPPickableActor::BeginPlay()
+{
+	Super::BeginPlay();
+	RefreshPickupVisual();
+}
+
+void ACPPickableActor::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	RefreshPickupVisual();
 }
 
 bool ACPPickableActor::Interact(AActor* Interactor)
@@ -37,6 +52,53 @@ bool ACPPickableActor::Interact(AActor* Interactor)
 			PC->ShowCourseMessage(TEXT("Фрагмент найден."));
 		}
 		break;
+	case ECPPickupType::Soul:
+		Character->InventoryComponent->AddSoul(PickupAmount);
+		if (ACPGameState* CourseGameState = GetWorld()->GetGameState<ACPGameState>())
+		{
+			CourseGameState->AddSoul(CoursePlayerState, PickupAmount);
+		}
+		if (PC)
+		{
+			PC->ShowCourseMessage(FString::Printf(TEXT("Душа получена: +%d"), PickupAmount));
+		}
+		break;
+	case ECPPickupType::Item:
+		if (CoursePlayerState)
+		{
+			CoursePlayerState->AddItem();
+		}
+		if (PC)
+		{
+			PC->ShowCourseMessage(FString::Printf(TEXT("Предмет получен: %s"), *PickupName));
+		}
+		break;
+	case ECPPickupType::Resource:
+		Character->InventoryComponent->AddResource(PickupAmount);
+		if (ACPGameState* CourseGameState = GetWorld()->GetGameState<ACPGameState>())
+		{
+			CourseGameState->AddResource(CoursePlayerState, PickupAmount);
+		}
+		if (PC)
+		{
+			PC->ShowCourseMessage(FString::Printf(TEXT("Ресурс получен: +%d"), PickupAmount));
+		}
+		break;
+	case ECPPickupType::FinalItem:
+		Character->InventoryComponent->AddFinalItem();
+		if (ACPGameState* CourseGameState = GetWorld()->GetGameState<ACPGameState>())
+		{
+			CourseGameState->SetFinalItemCollected(CoursePlayerState);
+		}
+		if (PC)
+		{
+			PC->ShowCourseMessage(TEXT("Финальный предмет получен."), 4.0f);
+		}
+		if (ACPGameMode* CourseGameMode = GetWorld()->GetAuthGameMode<ACPGameMode>())
+		{
+			CourseGameMode->CheckLevelCompletion(Character->GetController());
+		}
+		break;
 	case ECPPickupType::Key:
 		Character->InventoryComponent->AddKey();
 		if (CoursePlayerState)
@@ -61,4 +123,58 @@ bool ACPPickableActor::Interact(AActor* Interactor)
 
 	Destroy();
 	return true;
+}
+
+void ACPPickableActor::RefreshPickupVisual()
+{
+	if (!MeshComponent)
+	{
+		return;
+	}
+
+	FLinearColor PickupColor = FLinearColor(0.95f, 0.95f, 0.95f);
+	FVector PickupScale(0.35f);
+
+	switch (PickupType)
+	{
+	case ECPPickupType::Soul:
+		PickupColor = FLinearColor(0.25f, 0.75f, 1.0f);
+		PickupScale = FVector(0.28f);
+		InteractionText = TEXT("Душа");
+		break;
+	case ECPPickupType::Resource:
+		PickupColor = FLinearColor(0.05f, 0.8f, 0.35f);
+		PickupScale = FVector(0.3f);
+		InteractionText = TEXT("Ресурс");
+		break;
+	case ECPPickupType::FinalItem:
+		PickupColor = FLinearColor(1.0f, 0.85f, 0.05f);
+		PickupScale = FVector(0.45f);
+		InteractionText = TEXT("Реликвия");
+		break;
+	case ECPPickupType::Health:
+		PickupColor = FLinearColor(0.1f, 1.0f, 0.1f);
+		break;
+	case ECPPickupType::Key:
+		PickupColor = FLinearColor(1.0f, 0.75f, 0.05f);
+		break;
+	default:
+		break;
+	}
+
+	MeshComponent->SetRelativeScale3D(PickupScale);
+
+	UMaterialInterface* BaseMaterial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	if (!BaseMaterial)
+	{
+		return;
+	}
+
+	UMaterialInstanceDynamic* DynamicMaterial = UMaterialInstanceDynamic::Create(BaseMaterial, this);
+	if (DynamicMaterial)
+	{
+		DynamicMaterial->SetVectorParameterValue(TEXT("Color"), PickupColor);
+		DynamicMaterial->SetVectorParameterValue(TEXT("BaseColor"), PickupColor);
+		MeshComponent->SetMaterial(0, DynamicMaterial);
+	}
 }

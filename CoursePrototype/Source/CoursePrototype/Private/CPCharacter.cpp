@@ -5,6 +5,7 @@
 #include "CPInventoryComponent.h"
 #include "CPNPCCharacter.h"
 #include "CPPlayerController.h"
+#include "CPPlayerState.h"
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimSequence.h"
 #include "Camera/CameraComponent.h"
@@ -87,6 +88,7 @@ ACPCharacter::ACPCharacter()
 void ACPCharacter::BeginPlay()
 {
 	Super::BeginPlay();
+	AttackDamage = UnarmedAttackDamage;
 	HealthComponent->OnDeath.AddDynamic(this, &ACPCharacter::HandleDeath);
 
 	if (!DefaultAnimInstanceClass && GetMesh()->GetAnimInstance())
@@ -114,6 +116,11 @@ void ACPCharacter::Tick(float DeltaTime)
 	if (HealthComponent->bIsDead)
 	{
 		return;
+	}
+
+	if (ACPPlayerState* CoursePlayerState = GetPlayerState<ACPPlayerState>())
+	{
+		CoursePlayerState->SetCurrentHealth(HealthComponent->Health);
 	}
 
 	if (GetActorLocation().Z <= FallDeathZ)
@@ -252,6 +259,17 @@ void ACPCharacter::Attack()
 			}
 			return;
 		}
+	}
+}
+
+void ACPCharacter::EquipWeapon(const FString& WeaponName, float NewAttackDamage)
+{
+	AttackDamage = FMath::Max(NewAttackDamage, UnarmedAttackDamage);
+	InventoryComponent->EquipWeapon(WeaponName);
+
+	if (ACPPlayerState* CoursePlayerState = GetPlayerState<ACPPlayerState>())
+	{
+		CoursePlayerState->SetEquippedWeapon(WeaponName);
 	}
 }
 

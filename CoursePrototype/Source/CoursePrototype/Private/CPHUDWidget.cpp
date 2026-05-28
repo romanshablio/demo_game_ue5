@@ -64,22 +64,26 @@ FText UCPHUDWidget::GetObjectiveText() const
 	const ACPGameState* CourseGameState = GetWorld() ? GetWorld()->GetGameState<ACPGameState>() : nullptr;
 	const ACPPlayerState* CoursePlayerState = GetOwningPlayerState<ACPPlayerState>();
 
-	const int32 Items = CourseGameState ? CourseGameState->CollectedCollectibles : 0;
-	const int32 Required = CourseGameState ? CourseGameState->RequiredCollectibles : 3;
+	const int32 Souls = CourseGameState ? CourseGameState->CollectedSouls : 0;
+	const int32 RequiredSouls = CourseGameState ? CourseGameState->RequiredSouls : 3;
 	const int32 Enemies = CourseGameState ? CourseGameState->EnemyKills : 0;
 	const int32 RequiredEnemies = CourseGameState ? CourseGameState->RequiredEnemyKillsBeforeBoss : 2;
 	const bool bBossDefeated = CourseGameState && CourseGameState->IsBossDefeated();
+	const bool bChestOpened = CourseGameState && CourseGameState->bChestOpened;
+	const bool bFinalItemCollected = CourseGameState && CourseGameState->bFinalItemCollected;
 	const int32 Keys = CoursePlayerState ? CoursePlayerState->KeysCollected : 0;
 	const int32 Deaths = CoursePlayerState ? CoursePlayerState->Deaths : 0;
 
 	return FText::FromString(FString::Printf(
-		TEXT("Фрагменты: %d / %d\nКлючи: %d\nВраги: %d / %d\nБосс: %s\nСмерти: %d"),
-		Items,
-		Required,
+		TEXT("Души: %d / %d\nКлючи: %d\nВраги: %d / %d\nБосс: %s\nСундук: %s\nРеликвия: %s\nСмерти: %d"),
+		Souls,
+		RequiredSouls,
 		Keys,
 		Enemies,
 		RequiredEnemies,
 		bBossDefeated ? TEXT("побежден") : TEXT("жив"),
+		bChestOpened ? TEXT("открыт") : TEXT("закрыт"),
+		bFinalItemCollected ? TEXT("получена") : TEXT("нет"),
 		Deaths));
 }
 

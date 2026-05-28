@@ -26,16 +26,14 @@ void ACPFinishZone::HandleOverlap(UPrimitiveComponent* OverlappedComponent, AAct
 
 	if (ACPGameState* CourseGameState = GetWorld()->GetGameState<ACPGameState>())
 	{
-		if (!CourseGameState->HasEnoughCollectibles())
+		if (!CourseGameState->AreLevelObjectivesComplete())
 		{
 			if (ACPPlayerController* PC = Cast<ACPPlayerController>(Character->GetController()))
 			{
-				PC->ShowCourseMessage(TEXT("Для выхода нужны все фрагменты."));
+				PC->ShowCourseMessage(TEXT("Сначала собери души, открой сундук и забери реликвию."));
 			}
 			return;
 		}
-
-		CourseGameState->MarkLevelComplete();
 	}
 
 	if (ACPGameMode* CourseGameMode = GetWorld()->GetAuthGameMode<ACPGameMode>())

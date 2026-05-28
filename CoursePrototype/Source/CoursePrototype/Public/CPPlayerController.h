@@ -6,6 +6,8 @@
 
 class UCPStatsWidget;
 class UCPHUDWidget;
+class UCPStartWidget;
+class UCPEndScreenWidget;
 
 UCLASS()
 class COURSEPROTOTYPE_API ACPPlayerController : public APlayerController
@@ -19,6 +21,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category="UI")
 	void ShowEndMessage();
 
+	UFUNCTION(BlueprintCallable, Category="Flow")
+	void SetGameplayInputEnabled(bool bEnabled);
+
+	UFUNCTION(BlueprintCallable, Category="UI")
+	void ShowStartScreen();
+
+	UFUNCTION(BlueprintCallable, Category="UI")
+	void HideStartScreen();
+
 protected:
 	virtual void SetupInputComponent() override;
 	virtual void BeginPlay() override;
@@ -30,6 +41,15 @@ private:
 	UPROPERTY()
 	UCPHUDWidget* HUDWidget = nullptr;
 
+	UPROPERTY()
+	UCPStartWidget* StartWidget = nullptr;
+
+	UPROPERTY()
+	UCPEndScreenWidget* EndScreenWidget = nullptr;
+
+	bool bGameplayInputEnabled = false;
+
+	bool CanProcessGameplayInput() const;
 	void MoveForward(float Value);
 	void MoveRight(float Value);
 	void Turn(float Value);

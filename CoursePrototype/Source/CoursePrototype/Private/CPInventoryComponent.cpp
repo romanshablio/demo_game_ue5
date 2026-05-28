@@ -26,3 +26,23 @@ void UCPInventoryComponent::AddCollectible(int32 Amount)
 {
 	CollectibleCount += FMath::Max(Amount, 0);
 }
+
+void UCPInventoryComponent::AddSoul(int32 Amount)
+{
+	SoulCount += FMath::Max(Amount, 0);
+}
+
+void UCPInventoryComponent::AddResource(int32 Amount)
+{
+	ResourceCount += FMath::Max(Amount, 0);
+}
+
+void UCPInventoryComponent::AddFinalItem()
+{
+	bHasFinalItem = true;
+}
+
+void UCPInventoryComponent::EquipWeapon(const FString& WeaponName)
+{
+	EquippedWeaponName = WeaponName.IsEmpty() ? TEXT("Кулаки") : WeaponName;
+}

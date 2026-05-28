@@ -3,6 +3,7 @@
 #include "CPGameMode.h"
 #include "CPGameState.h"
 #include "CPHealthComponent.h"
+#include "CPPickableActor.h"
 #include "CPPlayerController.h"
 #include "AIController.h"
 #include "Animation/AnimInstance.h"
@@ -104,6 +105,12 @@ void ACPEnemyCharacter::Tick(float DeltaTime)
 
 	ACharacter* PlayerCharacter = UGameplayStatics::GetPlayerCharacter(this, 0);
 	if (!PlayerCharacter || HealthComponent->bIsDead)
+	{
+		return;
+	}
+
+	const ACPGameState* CourseGameState = GetWorld() ? GetWorld()->GetGameState<ACPGameState>() : nullptr;
+	if (CourseGameState && !CourseGameState->bGameStarted)
 	{
 		return;
 	}
@@ -322,6 +329,32 @@ void ACPEnemyCharacter::DrawDebugZones() const
 	DrawDebugSphere(GetWorld(), GuardLocation, 45.0f, 12, FColor(255, 165, 0), false, 0.0f, 0, 2.0f);
 }
 
+void ACPEnemyCharacter::DropSoul()
+{
+	if (!GetWorld() || SoulReward <= 0)
+	{
+		return;
+	}
+
+	TSubclassOf<ACPPickableActor> DropClass = SoulDropClass;
+	if (!DropClass)
+	{
+		DropClass = ACPPickableActor::StaticClass();
+	}
+	ACPPickableActor* Soul = GetWorld()->SpawnActor<ACPPickableActor>(
+		DropClass,
+		GetActorLocation() + FVector(0.0f, 0.0f, 80.0f),
+		FRotator::ZeroRotator);
+
+	if (Soul)
+	{
+		Soul->PickupType = ECPPickupType::Soul;
+		Soul->PickupAmount = SoulReward;
+		Soul->PickupName = TEXT("Душа");
+		Soul->RefreshPickupVisual();
+	}
+}
+
 float ACPEnemyCharacter::TakeDamage(float DamageAmount, FDamageEvent const& DamageEvent, AController* EventInstigator, AActor* DamageCauser)
 {
 	LastDamageInstigator = EventInstigator;
@@ -332,6 +365,7 @@ float ACPEnemyCharacter::TakeDamage(float DamageAmount, FDamageEvent const& Dama
 void ACPEnemyCharacter::HandleDeath(AActor* DeadActor)
 {
 	ACPPlayerController* PC = Cast<ACPPlayerController>(UGameplayStatics::GetPlayerController(this, 0));
+	DropSoul();
 
 	if (ACPGameState* CourseGameState = GetWorld()->GetGameState<ACPGameState>())
 	{
@@ -339,10 +373,9 @@ void ACPEnemyCharacter::HandleDeath(AActor* DeadActor)
 		if (bIsBoss)
 		{
 			CourseGameState->AddBossKill(InstigatorPlayerState);
-			CourseGameState->MarkLevelComplete();
-			if (ACPGameMode* CourseGameMode = GetWorld()->GetAuthGameMode<ACPGameMode>())
+			if (PC)
 			{
-				CourseGameMode->FinishLevel(PC);
+				PC->ShowCourseMessage(TEXT("Босс побежден. Забери душу и открой сундук."), 6.0f);
 			}
 		}
 		else

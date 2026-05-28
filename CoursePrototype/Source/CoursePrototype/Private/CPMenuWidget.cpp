@@ -65,7 +65,7 @@ TSharedRef<SWidget> UCPMenuWidget::RebuildWidget()
 FReply UCPMenuWidget::HandleStartClicked()
 {
 	RemoveFromParent();
-	UGameplayStatics::OpenLevel(this, FName(TEXT("/Game/Maps/L_GameLevel")), true, TEXT("game=/Script/CoursePrototype.CPGameMode"));
+	UGameplayStatics::OpenLevel(this, FName(TEXT("/Game/Maps/L_GameLevel")), true, TEXT("game=/Script/CoursePrototype.CPGameMode?Started=1"));
 	return FReply::Handled();
 }
 
@@ -73,7 +73,7 @@ FReply UCPMenuWidget::HandleAboutClicked()
 {
 	if (AboutTextBlock.IsValid())
 	{
-		AboutTextBlock->SetText(FText::FromString(TEXT("Ты исследуешь многоярусную башню. Собери 3 фрагмента, получи ключ у NPC, открой дверь и доберись до выхода.")));
+		AboutTextBlock->SetText(FText::FromString(TEXT("Ты исследуешь башню. Победи врагов, собери души, открой сундук и забери реликвию.")));
 	}
 
 	return FReply::Handled();

@@ -1,9 +1,14 @@
 #include "CPPlayerController.h"
 #include "CPCharacter.h"
+#include "CPEndScreenWidget.h"
+#include "CPGameState.h"
 #include "CPHUDWidget.h"
+#include "CPStartWidget.h"
 #include "CPStatsWidget.h"
 #include "Blueprint/UserWidget.h"
 #include "Engine/Engine.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Kismet/GameplayStatics.h"
 
 void ACPPlayerController::BeginPlay()
 {
@@ -16,8 +21,8 @@ void ACPPlayerController::BeginPlay()
 	{
 		HUDWidget->AddToViewport(5);
 	}
-
-	ShowCourseMessage(TEXT("Победите врагов и сразитесь с боссом."), 7.0f);
+	const ACPGameState* CourseGameState = GetWorld() ? GetWorld()->GetGameState<ACPGameState>() : nullptr;
+	SetGameplayInputEnabled(CourseGameState && CourseGameState->bGameStarted && !CourseGameState->bLevelComplete);
 }
 
 void ACPPlayerController::SetupInputComponent()
@@ -37,7 +42,7 @@ void ACPPlayerController::SetupInputComponent()
 
 void ACPPlayerController::MoveForward(float Value)
 {
-	if (FMath::IsNearlyZero(Value) || !GetPawn())
+	if (!CanProcessGameplayInput() || FMath::IsNearlyZero(Value) || !GetPawn())
 	{
 		return;
 	}
@@ -48,7 +53,7 @@ void ACPPlayerController::MoveForward(float Value)
 
 void ACPPlayerController::MoveRight(float Value)
 {
-	if (FMath::IsNearlyZero(Value) || !GetPawn())
+	if (!CanProcessGameplayInput() || FMath::IsNearlyZero(Value) || !GetPawn())
 	{
 		return;
 	}
@@ -59,16 +64,31 @@ void ACPPlayerController::MoveRight(float Value)
 
 void ACPPlayerController::Turn(float Value)
 {
+	if (!CanProcessGameplayInput())
+	{
+		return;
+	}
+
 	AddYawInput(Value);
 }
 
 void ACPPlayerController::LookUp(float Value)
 {
+	if (!CanProcessGameplayInput())
+	{
+		return;
+	}
+
 	AddPitchInput(Value);
 }
 
 void ACPPlayerController::StartJump()
 {
+	if (!CanProcessGameplayInput())
+	{
+		return;
+	}
+
 	if (ACharacter* Character = Cast<ACharacter>(GetPawn()))
 	{
 		Character->Jump();
@@ -77,6 +97,11 @@ void ACPPlayerController::StartJump()
 
 void ACPPlayerController::StopJump()
 {
+	if (!CanProcessGameplayInput())
+	{
+		return;
+	}
+
 	if (ACharacter* Character = Cast<ACharacter>(GetPawn()))
 	{
 		Character->StopJumping();
@@ -85,6 +110,11 @@ void ACPPlayerController::StopJump()
 
 void ACPPlayerController::Interact()
 {
+	if (!CanProcessGameplayInput())
+	{
+		return;
+	}
+
 	if (ACPCharacter* Character = Cast<ACPCharacter>(GetPawn()))
 	{
 		Character->Interact();
@@ -93,6 +123,11 @@ void ACPPlayerController::Interact()
 
 void ACPPlayerController::Attack()
 {
+	if (!CanProcessGameplayInput())
+	{
+		return;
+	}
+
 	if (ACPCharacter* Character = Cast<ACPCharacter>(GetPawn()))
 	{
 		Character->Attack();
@@ -101,6 +136,11 @@ void ACPPlayerController::Attack()
 
 void ACPPlayerController::ToggleStats()
 {
+	if (!CanProcessGameplayInput())
+	{
+		return;
+	}
+
 	if (StatsWidget && StatsWidget->IsInViewport())
 	{
 		StatsWidget->RemoveFromParent();
@@ -129,6 +169,80 @@ void ACPPlayerController::ShowCourseMessage(const FString& Message, float Durati
 
 void ACPPlayerController::ShowEndMessage()
 {
-	ShowCourseMessage(TEXT("Уровень пройден."), 10.0f);
+	ShowCourseMessage(TEXT("Level Complete"), 10.0f);
+	SetGameplayInputEnabled(false);
+	HideStartScreen();
+
+	if (!EndScreenWidget)
+	{
+		EndScreenWidget = CreateWidget<UCPEndScreenWidget>(this, UCPEndScreenWidget::StaticClass());
+	}
+
+	if (EndScreenWidget && !EndScreenWidget->IsInViewport())
+	{
+		EndScreenWidget->AddToViewport(50);
+	}
+
 	SetShowMouseCursor(true);
+	FInputModeUIOnly InputMode;
+	SetInputMode(InputMode);
+}
+
+void ACPPlayerController::SetGameplayInputEnabled(bool bEnabled)
+{
+	bGameplayInputEnabled = bEnabled;
+	SetIgnoreMoveInput(!bEnabled);
+	SetIgnoreLookInput(!bEnabled);
+
+	if (ACharacter* Character = Cast<ACharacter>(GetPawn()))
+	{
+		if (UCharacterMovementComponent* Movement = Character->GetCharacterMovement())
+		{
+			if (bEnabled)
+			{
+				Movement->SetMovementMode(MOVE_Walking);
+			}
+			else
+			{
+				Movement->StopMovementImmediately();
+			}
+		}
+	}
+
+	if (bEnabled)
+	{
+		SetShowMouseCursor(false);
+		SetInputMode(FInputModeGameOnly());
+	}
+}
+
+void ACPPlayerController::ShowStartScreen()
+{
+	if (!StartWidget)
+	{
+		StartWidget = CreateWidget<UCPStartWidget>(this, UCPStartWidget::StaticClass());
+	}
+
+	if (StartWidget && !StartWidget->IsInViewport())
+	{
+		StartWidget->AddToViewport(40);
+	}
+
+	SetGameplayInputEnabled(false);
+	SetShowMouseCursor(true);
+	FInputModeUIOnly InputMode;
+	SetInputMode(InputMode);
+}
+
+void ACPPlayerController::HideStartScreen()
+{
+	if (StartWidget && StartWidget->IsInViewport())
+	{
+		StartWidget->RemoveFromParent();
+	}
+}
+
+bool ACPPlayerController::CanProcessGameplayInput() const
+{
+	return bGameplayInputEnabled && !UGameplayStatics::IsGamePaused(this);
 }
