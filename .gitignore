@@ -1,6 +1,8 @@
 .DS_Store
 ~$*.docx
 Домашнее задание*.docx
+*.zip
+Assets/
 
 Binaries/
 DerivedDataCache/
