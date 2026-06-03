@@ -89,9 +89,9 @@ void ACPPlayerController::StartJump()
 		return;
 	}
 
-	if (ACharacter* Character = Cast<ACharacter>(GetPawn()))
+	if (ACharacter* PlayerCharacter = Cast<ACharacter>(GetPawn()))
 	{
-		Character->Jump();
+		PlayerCharacter->Jump();
 	}
 }
 
@@ -102,9 +102,9 @@ void ACPPlayerController::StopJump()
 		return;
 	}
 
-	if (ACharacter* Character = Cast<ACharacter>(GetPawn()))
+	if (ACharacter* PlayerCharacter = Cast<ACharacter>(GetPawn()))
 	{
-		Character->StopJumping();
+		PlayerCharacter->StopJumping();
 	}
 }
 
@@ -115,9 +115,9 @@ void ACPPlayerController::Interact()
 		return;
 	}
 
-	if (ACPCharacter* Character = Cast<ACPCharacter>(GetPawn()))
+	if (ACPCharacter* PlayerCharacter = Cast<ACPCharacter>(GetPawn()))
 	{
-		Character->Interact();
+		PlayerCharacter->Interact();
 	}
 }
 
@@ -128,9 +128,9 @@ void ACPPlayerController::Attack()
 		return;
 	}
 
-	if (ACPCharacter* Character = Cast<ACPCharacter>(GetPawn()))
+	if (ACPCharacter* PlayerCharacter = Cast<ACPCharacter>(GetPawn()))
 	{
-		Character->Attack();
+		PlayerCharacter->Attack();
 	}
 }
 
@@ -194,9 +194,9 @@ void ACPPlayerController::SetGameplayInputEnabled(bool bEnabled)
 	SetIgnoreMoveInput(!bEnabled);
 	SetIgnoreLookInput(!bEnabled);
 
-	if (ACharacter* Character = Cast<ACharacter>(GetPawn()))
+	if (ACharacter* PlayerCharacter = Cast<ACharacter>(GetPawn()))
 	{
-		if (UCharacterMovementComponent* Movement = Character->GetCharacterMovement())
+		if (UCharacterMovementComponent* Movement = PlayerCharacter->GetCharacterMovement())
 		{
 			if (bEnabled)
 			{

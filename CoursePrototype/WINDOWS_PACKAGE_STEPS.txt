@@ -1,0 +1,14 @@
+Windows build steps
+
+1. Install Unreal Engine 5.7.
+2. Install Visual Studio 2022.
+3. In Visual Studio Installer, enable Desktop development with C++.
+4. Enable Windows 10 SDK or Windows 11 SDK.
+5. Extract this project to a path without Cyrillic letters.
+   Example: C:\UE\CoursePrototype
+6. Right-click CoursePrototype.uproject.
+7. Select Generate Visual Studio project files.
+8. Open CoursePrototype.uproject in Unreal Engine.
+9. Open Platforms, Windows, Package Project.
+10. Select an empty output folder.
+11. Send the whole packaged folder, not only CoursePrototype.exe.
